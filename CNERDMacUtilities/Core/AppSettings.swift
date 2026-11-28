@@ -33,6 +33,8 @@ final class AppSettings {
         case taskbarCornerStyle = "taskbar.cornerStyle"
         case taskbarNameSize = "taskbar.nameSize"
         case taskbarShowTrash = "taskbar.showTrash"
+        case taskbarBounceIcons = "taskbar.bounceIcons"
+        case taskbarShowBadges = "taskbar.showBadges"
         case taskbarPinnedApps = "taskbar.pinnedApps"
         case taskbarAppOrder = "taskbar.appOrder"
         case taskbarGroupingEnabled = "taskbar.groupingEnabled"
@@ -82,6 +84,10 @@ final class AppSettings {
     var taskbarCornerStyle: TaskbarCornerStyle { didSet { store(taskbarCornerStyle.rawValue, .taskbarCornerStyle) } }
     var taskbarNameSize: TaskbarNameSize { didSet { store(taskbarNameSize.rawValue, .taskbarNameSize) } }
     var taskbarShowTrash: Bool { didSet { store(taskbarShowTrash, .taskbarShowTrash) } }
+    /// When on, an app's icon bounces while the app opens and when the app has something new.
+    var taskbarBounceIcons: Bool { didSet { store(taskbarBounceIcons, .taskbarBounceIcons) } }
+    /// When on, the taskbar shows the badges the Dock shows, such as the unread count on Mail.
+    var taskbarShowBadges: Bool { didSet { store(taskbarShowBadges, .taskbarShowBadges) } }
     /// Bundle identifiers of apps kept on the taskbar even when they are not running.
     var taskbarPinnedApps: [String] { didSet { store(taskbarPinnedApps, .taskbarPinnedApps) } }
     /// Bundle identifiers in the order the user arranged them. Apps keep their spot between launches.
@@ -141,6 +147,8 @@ final class AppSettings {
             Key.taskbarCornerStyle.rawValue: TaskbarCornerStyle.square.rawValue,
             Key.taskbarNameSize.rawValue: TaskbarNameSize.small.rawValue,
             Key.taskbarShowTrash.rawValue: true,
+            Key.taskbarBounceIcons.rawValue: true,
+            Key.taskbarShowBadges.rawValue: true,
             Key.taskbarGroupingEnabled.rawValue: false,
             Key.taskbarAutoGroupNewApps.rawValue: true,
         ])
@@ -170,6 +178,8 @@ final class AppSettings {
         taskbarCornerStyle = TaskbarCornerStyle(rawValue: defaults.string(forKey: Key.taskbarCornerStyle.rawValue) ?? "") ?? .square
         taskbarNameSize = TaskbarNameSize(rawValue: defaults.string(forKey: Key.taskbarNameSize.rawValue) ?? "") ?? .small
         taskbarShowTrash = defaults.bool(forKey: Key.taskbarShowTrash.rawValue)
+        taskbarBounceIcons = defaults.bool(forKey: Key.taskbarBounceIcons.rawValue)
+        taskbarShowBadges = defaults.bool(forKey: Key.taskbarShowBadges.rawValue)
         taskbarPinnedApps = defaults.stringArray(forKey: Key.taskbarPinnedApps.rawValue) ?? []
         taskbarAppOrder = defaults.stringArray(forKey: Key.taskbarAppOrder.rawValue) ?? []
         taskbarGroupingEnabled = defaults.bool(forKey: Key.taskbarGroupingEnabled.rawValue)
@@ -219,6 +229,8 @@ final class AppSettings {
             taskbarCornerStyle: taskbarCornerStyle.rawValue,
             taskbarNameSize: taskbarNameSize.rawValue,
             taskbarShowTrash: taskbarShowTrash,
+            taskbarBounceIcons: taskbarBounceIcons,
+            taskbarShowBadges: taskbarShowBadges,
             taskbarPinnedApps: lasting(taskbarPinnedApps),
             taskbarAppOrder: lasting(taskbarAppOrder),
             taskbarGroupingEnabled: taskbarGroupingEnabled,
@@ -265,6 +277,8 @@ final class AppSettings {
             if let value = snapshot.taskbarCornerStyle.flatMap(TaskbarCornerStyle.init(rawValue:)) { taskbarCornerStyle = value }
             if let value = snapshot.taskbarNameSize.flatMap(TaskbarNameSize.init(rawValue:)) { taskbarNameSize = value }
             if let value = snapshot.taskbarShowTrash { taskbarShowTrash = value }
+            if let value = snapshot.taskbarBounceIcons { taskbarBounceIcons = value }
+            if let value = snapshot.taskbarShowBadges { taskbarShowBadges = value }
             if let value = snapshot.taskbarPinnedApps { taskbarPinnedApps = value }
             if let value = snapshot.taskbarAppOrder { taskbarAppOrder = value }
             if let value = snapshot.taskbarGroups { taskbarGroups = value }

@@ -3,6 +3,28 @@
 Every release is listed here, newest first. The version comes from `Config/Version.xcconfig`
 and is changed with `./version.sh`. See "Versions and releases" in the README.
 
+## 1.5.0 (2026-11-28)
+
+### New
+
+- **Icons bounce, like in the Dock.** An app's icon bounces while the app opens. It bounces three times when the app has something new for you, which the taskbar tells from the app's badge going up. This app's own icon bounces while one of its windows waits for an answer behind another app. The icon leaves the bar the way it leaves the Dock: up from a bottom bar, down from a top bar, sideways from a side bar.
+- **Badges.** The taskbar shows the red badge the Dock shows on an app, such as the number of unread messages. Badges also show in the Hidden Apps and More pop-ups.
+- **Two new switches** in Taskbar & Dock, under Apps on the Taskbar: Bounce Icons and Show Badges. Both are on at first, and both travel in a settings file.
+
+### Fixed
+
+- **The app quit when an app was dragged out of Hidden Apps onto the taskbar.** The taskbar's windows let SwiftUI resize them in the middle of the drag, which macOS does not allow. The taskbar now sizes its windows itself. Dragging the last hidden app out, which closes the pop-up under the pointer, is safe too.
+- **Add Icons opened behind other windows.** The chooser now opens in front of the windows of whatever app is in front. The same goes for Add Folder in Finder's menu and for the Empty Trash question.
+- **The rest of the app stood still while a chooser was open.** A chooser opened from a taskbar menu no longer holds up the taskbar's own housekeeping.
+- **The Mac could be left with no taskbar and no Dock.** The Show Taskbar switch turned the taskbar off without bringing back a Dock that was turned off. It now goes through the same switch as Bar in Use. The Dock also comes back whenever no taskbar is showing, for example with Other Displays Only and the other display unplugged. Turn Off the macOS Dock is only available while a taskbar shows.
+- **The Dock comes back after a crash or Force Quit.** Before, only a normal quit brought it back. A small guard process now does it when the app stops any other way, including Xcode's Stop button.
+
+### Notes
+
+- Badges are read from the Dock through the Accessibility permission. Without it, no badges show and icons only bounce while an app opens.
+- macOS does not tell other apps when an app asks for attention, so an app that bounces in the Dock without changing its badge does not bounce on the taskbar.
+- The Dock is asked for its badges every two seconds, and only while the taskbar shows.
+
 ## 1.4.0 (2026-11-15)
 
 ### New

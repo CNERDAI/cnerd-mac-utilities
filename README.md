@@ -89,6 +89,13 @@ Every module has its own on and off switch. When a module is off it does nothing
 - **Bring them back.** Show in Taskbar for one app, or Show All in Taskbar for all of them. Apps can also be dragged in and out.
 - **Four button pictures.** Sunglasses, Stack, Eye, or Drawer.
 
+**Bouncing icons and badges**
+
+- **Bounce while opening.** An app's icon bounces until the app has opened, like in the Dock.
+- **Bounce for something new.** When an app's badge appears or goes up, its icon bounces three times. The app in front does not bounce.
+- **Badges.** The red badge the Dock shows on an app, such as the number of unread messages, shows on the taskbar too.
+- **Two switches.** Bounce Icons and Show Badges, both on at first. Badges need the Accessibility permission.
+
 **Right-click an app**
 
 - Open, Show All Windows, Hide, and Quit
@@ -187,7 +194,7 @@ The app asks for a permission only when a feature needs it.
 
 | Permission | Used for | When macOS asks |
 | --- | --- | --- |
-| Accessibility | Moving and resizing other apps' windows, the green button option | When you click Request Access |
+| Accessibility | Moving and resizing other apps' windows, the green button option. Reading the badges the Dock shows, for the taskbar's badges and bouncing icons. | When you click Request Access |
 | Automation: Finder | Reading which files are selected, to copy their paths. Emptying the Trash from the taskbar. Once allowed, also counting the items in the Trash, so the taskbar shows it full or empty. | First use of Copy Path or Empty Trash |
 | Automation: System Events | Changing Dock auto-hide, position, and size | First use of a Dock switch |
 | Desktop folder | Listing the files on your Desktop | First time you open Desktop Manager |

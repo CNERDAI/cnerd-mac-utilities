@@ -29,7 +29,12 @@ struct TaskbarSettingsView: View {
                 SettingToggle(
                     title: "Show Taskbar",
                     description: "Adds a bar along one edge of the screen with your apps. Click an app to open it or bring it forward. Click the app in front to hide it.",
-                    isOn: $settings.taskbarEnabled
+                    // Through the bar switch, so turning the taskbar off also brings back a Dock
+                    // that was turned off. Setting it directly left the Mac with neither.
+                    isOn: Binding(
+                        get: { settings.taskbarEnabled },
+                        set: { taskbar.switchBar(to: $0 ? .taskbar : .appleDock) }
+                    )
                 )
             }
 
@@ -157,6 +162,25 @@ struct TaskbarSettingsView: View {
                 description: "Adds the Trash at the end of the taskbar. Click it to open the Trash in Finder. Right-click it to empty the Trash or eject a disk.",
                 isOn: $settings.taskbarShowTrash
             )
+
+            SettingToggle(
+                title: "Bounce Icons",
+                description: "An app's icon bounces while the app opens, and a few times when the app has something new for you, the way it does in the Dock.",
+                isOn: $settings.taskbarBounceIcons
+            )
+
+            SettingToggle(
+                title: "Show Badges",
+                description: "Shows the red badge the Dock shows on an app, such as the number of unread messages.",
+                isOn: $settings.taskbarShowBadges
+            )
+
+            if settings.taskbarBounceIcons || settings.taskbarShowBadges, !environment.permissions.isAccessibilityTrusted {
+                NoticeRow(
+                    text: "Badges are read from the Dock, and macOS requires the Accessibility permission for that. Allow it in General Settings. Until then no badges show, and icons only bounce while an app opens.",
+                    kind: .warning
+                )
+            }
         } header: {
             Text("Apps on the Taskbar")
         } footer: {
@@ -179,9 +203,11 @@ struct TaskbarSettingsView: View {
             )) {
                 SettingLabel(
                     title: "Turn Off the macOS Dock",
-                    description: "Hides the Dock completely so only the taskbar shows. Turn this off whenever you need the Dock back."
+                    description: "Hides the Dock completely so only the taskbar shows. Turn this off whenever you need the Dock back. Only available while a taskbar is showing, so the Mac always has one or the other."
                 )
             }
+            // With no taskbar on screen, turning the Dock off would leave the Mac with neither.
+            .disabled(!taskbar.isDockTurnedOff && taskbar.visibleBarCount == 0)
 
             Toggle(isOn: Binding(
                 get: { taskbar.dockAutoHide },

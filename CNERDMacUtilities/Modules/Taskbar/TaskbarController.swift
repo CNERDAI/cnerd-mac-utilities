@@ -55,9 +55,35 @@ final class TaskbarController: UtilityModule {
     /// module, so the taskbar does not depend on that module.
     @ObservationIgnored var finderFolders: FinderFolderActions?
 
+    /// The icons that are bouncing, by app. See "Bouncing icons and badges" below.
+    private(set) var bounces: [String: TaskbarBounce] = [:]
+    /// The badges the taskbar shows, by app. They are the badges the Dock shows.
+    private(set) var badges: [String: String] = [:]
+    /// The bouncing copies that are showing above a taskbar, as "display|app". The icon on the
+    /// bar is hidden while its copy bounces.
+    private(set) var liftedIcons: Set<String> = []
+    /// Apps whose bounce is over. Their icon on the bar shows again a moment before the copy goes.
+    private(set) var landedBounces: Set<String> = []
+    /// The window above each taskbar that carries the bouncing copies. Only there while an icon bounces.
+    @ObservationIgnored private var bouncePanels: [UInt32: TaskbarBouncePanel] = [:]
+    @ObservationIgnored private var bounceEnds: [String: Task<Void, Never>] = [:]
+    @ObservationIgnored private var launchWatch: Task<Void, Never>?
+    /// Looks at the Dock's badges every two seconds. Only runs while the taskbar uses them.
+    @ObservationIgnored private var badgeTimer: Timer?
+    @ObservationIgnored private let badgeReader = DockBadgeReader()
+    /// The badges as the Dock last showed them, or nil before the first look.
+    @ObservationIgnored private var dockBadges: [String: String]?
+    /// How many choosers and messages of this app are waiting for an answer.
+    @ObservationIgnored private var waitingModals = 0
+    /// Where each taskbar is, or is sliding to.
+    @ObservationIgnored private var barFrames: [UInt32: NSRect] = [:]
+
     /// The pop-up that is open, if any: Hidden Apps, or the More pop-up of one taskbar.
     private(set) var shownPopup: TaskbarPopup?
     @ObservationIgnored private var popupPanel: TaskbarPanel?
+    /// A pop-up that closed while an app was being dragged out of it. The drag started in that
+    /// window, so the window is kept until the drag is over.
+    @ObservationIgnored private var retiredPopupPanel: TaskbarPanel?
     /// The button the pop-up belongs to, in screen coordinates.
     @ObservationIgnored private var popupAnchor: NSRect?
     /// Watch for clicks outside the pop-up. Only installed while it is open.
@@ -118,7 +144,34 @@ final class TaskbarController: UtilityModule {
         // An open pop-up closes as soon as another app comes to the front.
         NSWorkspace.shared.notificationCenter.observeOnMain(NSWorkspace.didActivateApplicationNotification) { [weak self] in
             self?.closePopup()
+            // The app in front has the person's attention, so its icon stops bouncing.
+            if let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
+               self?.bounces[front]?.reason == .attention {
+                self?.stopBounce(front)
+            }
         }
+        // An app that is opening bounces, however it was opened: from the taskbar, Finder, or Spotlight.
+        _ = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willLaunchApplicationNotification, object: nil, queue: .main
+        ) { [weak self] notification in
+            let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            guard let id = app?.bundleIdentifier else { return }
+            MainActor.assumeIsolated {
+                self?.startBounce(id, reason: .launching)
+                // macOS lists the app as soon as it starts opening (measured on macOS 26.5).
+                // Without this, an app that is not kept on the taskbar only showed up once it had
+                // finished opening, which is when its bounce ends, so it never bounced at all.
+                self?.reloadApps()
+            }
+        }
+        // A chooser or message of this app that waits in the background makes this app's icon bounce.
+        NotificationCenter.default.observeOnMain(.frontModalDidBegin) { [weak self] in self?.ownModalBegan() }
+        NotificationCenter.default.observeOnMain(.frontModalDidEnd) { [weak self] in self?.ownModalEnded() }
+        NotificationCenter.default.observeOnMain(NSApplication.didBecomeActiveNotification) { [weak self] in
+            if let id = Bundle.main.bundleIdentifier { self?.stopBounce(id) }
+        }
+        // Badges are read from the Dock, which needs the Accessibility permission.
+        NotificationCenter.default.observeOnMain(.accessibilityTrustDidChange) { [weak self] in self?.readBadges() }
         // This app's own windows report when they land on another display.
         NotificationCenter.default.observeOnMain(NSWindow.didChangeScreenNotification) { [weak self] in
             self?.scheduleWindowCheck()
@@ -144,6 +197,8 @@ final class TaskbarController: UtilityModule {
         // The controller is created while SwiftUI is still setting up the app. Showing a window
         // that hosts SwiftUI content at that moment is not allowed, so the first refresh waits a turn.
         Task { @MainActor [weak self] in
+            // Brings the Dock back if this app ever stops without quitting normally.
+            DockGuard.start()
             self?.refresh()
             self?.refreshVolumes()
             self?.turnDockOffAgainAfterLaunch()
@@ -184,8 +239,12 @@ final class TaskbarController: UtilityModule {
             if !barDisplays.isEmpty { barDisplays = [] }
             if !barLengths.isEmpty { barLengths = [:] }
             if !displays.isEmpty { displays = [] }
+            barFrames = [:]
             updateWindowTracking()
             reloadApps()
+            updateBadgeWatching()
+            clearBounces()
+            bringDockBackIfNoBar()
             return
         }
 
@@ -210,6 +269,7 @@ final class TaskbarController: UtilityModule {
                 floating: isFloating
             )
             lengths[id] = settings.taskbarPosition.isHorizontal ? frame.width : frame.height
+            barFrames[id] = frame
             if let panel = panels[id] {
                 if panel.frame != frame {
                     let current = panel.frame
@@ -255,6 +315,23 @@ final class TaskbarController: UtilityModule {
         updateWindowTracking()
         reloadApps()
         updatePopupPanel()
+        updateBadgeWatching()
+        if settings.taskbarBounceIcons { updateBouncePanels() } else { clearBounces() }
+        bringDockBackIfNoBar()
+    }
+
+    /// The Mac must never be left with no taskbar and no Dock.
+    ///
+    /// That happened when the taskbar was switched off with the Show Taskbar switch while the
+    /// Dock was turned off, when the Dock was turned off while the taskbar was off, and when the
+    /// taskbar shows on Other Displays Only and the other display was unplugged. In each case the
+    /// Dock comes back here, and the next switch to the taskbar turns it off again.
+    private func bringDockBackIfNoBar() {
+        guard !AppInfo.isRunningTests, panels.isEmpty, !NSScreen.screens.isEmpty else { return }
+        refreshDockState()
+        guard isDockTurnedOff else { return }
+        settings.taskbarTurnsDockOff = true
+        setDockTurnedOff(false)
     }
 
     /// Space Window Manager should leave free on a display for the taskbar.
@@ -270,6 +347,7 @@ final class TaskbarController: UtilityModule {
             panels[id]?.cancelBarDrag()
             panels[id]?.orderOut(nil)
             panels[id] = nil
+            barFrames[id] = nil
         }
         if visibleBarCount != panels.count { visibleBarCount = panels.count }
     }
@@ -741,7 +819,7 @@ final class TaskbarController: UtilityModule {
     func chooseAppsToAdd(on displayID: UInt32) {
         closePopup()
         // Wait a turn, so the right-click menu has closed before the file chooser opens.
-        Task { @MainActor [weak self] in
+        FrontModal.afterThisTurn { [weak self] in
             guard let self else { return }
             let chosenDisplay = self.displays.first { $0.id == displayID && self.showsChosenApps(on: $0.id) }
             let panel = NSOpenPanel()
@@ -752,9 +830,9 @@ final class TaskbarController: UtilityModule {
             panel.allowsMultipleSelection = true
             panel.canChooseDirectories = false
             panel.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
-            // The taskbar never takes the keyboard, so bring this app forward for the chooser.
-            NSApp.activate()
-            guard panel.runModal() == .OK else { return }
+            // The taskbar never takes the keyboard, so this app is in the background here.
+            // `FrontModal` puts the chooser in front of the windows of the app that is in front.
+            guard FrontModal.run(panel) == .OK else { return }
             if let chosenDisplay {
                 self.addChosenApps(at: panel.urls, to: chosenDisplay)
             } else {
@@ -958,6 +1036,8 @@ final class TaskbarController: UtilityModule {
     // MARK: - Dragging
 
     func beginAppDrag(_ id: String) {
+        // A drag that was let go outside the taskbar never reported its end.
+        retiredPopupPanel = nil
         draggedAppID = id
         draggedGroupID = nil
     }
@@ -970,6 +1050,11 @@ final class TaskbarController: UtilityModule {
     func endDrag() {
         draggedAppID = nil
         draggedGroupID = nil
+        guard retiredPopupPanel != nil else { return }
+        // Let go of the closed pop-up a turn later, once macOS has finished the drag.
+        Task { @MainActor [weak self] in
+            if self?.draggedAppID == nil { self?.retiredPopupPanel = nil }
+        }
     }
 
     /// Puts the dragged app before or after the app the pointer is over, and saves the new order.
@@ -1121,6 +1206,9 @@ final class TaskbarController: UtilityModule {
     func closePopup() {
         guard let panel = popupPanel else { return }
         panel.orderOut(nil)
+        // An app may be on its way out of this pop-up. macOS is still running that drag from
+        // this window, so the window is kept until the drag is over.
+        if draggedAppID != nil { retiredPopupPanel = panel }
         popupPanel = nil
         popupAnchor = nil
         shownPopup = nil
@@ -1166,6 +1254,224 @@ final class TaskbarController: UtilityModule {
         outsideClickMonitors = [inOtherApps, inThisApp].compactMap { $0 }
     }
 
+    // MARK: - Bouncing icons and badges
+
+    /// Starts an icon bouncing, the way an icon bounces in the Dock. Does nothing while
+    /// Bounce Icons is off. An icon that already bounces without an end keeps going as it is.
+    func startBounce(_ appID: String, reason: TaskbarBounce.Reason) {
+        guard settings.taskbarEnabled, settings.taskbarBounceIcons else { return }
+        // An app known only by its process number cannot be found again once it has opened.
+        if reason == .launching, appID.hasPrefix("pid:") { return }
+        let now = Date()
+        var start = now
+        if let current = bounces[appID] {
+            guard let end = current.end else { return }
+            // Still in the air: keep the rhythm, so the icon does not jump.
+            if now < end { start = current.start }
+        }
+        bounceEnds[appID]?.cancel()
+        bounceEnds[appID] = nil
+        if landedBounces.contains(appID) { landedBounces.remove(appID) }
+
+        var bounce = TaskbarBounce(reason: reason, start: start, end: nil)
+        if reason == .attention {
+            bounce.end = TaskbarBounceMotion.landing(start: start, now: now)
+                .addingTimeInterval(Double(TaskbarBounceMotion.attentionBounces - 1) * TaskbarBounceMotion.period)
+        }
+        bounces[appID] = bounce
+        if let end = bounce.end { finishBounce(appID, at: end) }
+        if reason == .launching { watchLaunches() }
+        updateBouncePanels()
+    }
+
+    /// Lets a bouncing icon come down and stay down. It ends when the icon next touches the bar.
+    func stopBounce(_ appID: String) {
+        guard var bounce = bounces[appID] else { return }
+        let landing = TaskbarBounceMotion.landing(start: bounce.start, now: Date())
+        if let end = bounce.end, end <= landing { return }
+        bounce.end = landing
+        bounces[appID] = bounce
+        finishBounce(appID, at: landing)
+    }
+
+    /// True while an app's bouncing copy is showing above one taskbar. The icon on the bar hides then.
+    func isIconLifted(_ appID: String, on display: UInt32) -> Bool {
+        liftedIcons.contains(Self.liftKey(appID, display)) && !landedBounces.contains(appID)
+    }
+
+    /// Called by the bouncing copy of an icon when it shows and when it goes.
+    func setIconLifted(_ lifted: Bool, appID: String, on display: UInt32) {
+        let key = Self.liftKey(appID, display)
+        if lifted {
+            if !liftedIcons.contains(key) { liftedIcons.insert(key) }
+        } else if liftedIcons.contains(key) {
+            liftedIcons.remove(key)
+        }
+    }
+
+    private static func liftKey(_ appID: String, _ display: UInt32) -> String {
+        "\(display)|\(appID)"
+    }
+
+    /// Takes the bounce away once the icon is back on the bar.
+    private func finishBounce(_ appID: String, at end: Date) {
+        bounceEnds[appID]?.cancel()
+        bounceEnds[appID] = Task { @MainActor [weak self] in
+            let wait = end.timeIntervalSinceNow
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            guard let self, !Task.isCancelled else { return }
+            // The icon on the bar shows again first, and the copy goes a moment later.
+            // So there is never a moment with no icon.
+            self.landedBounces.insert(appID)
+            try? await Task.sleep(for: .milliseconds(80))
+            guard !Task.isCancelled else { return }
+            self.bounces[appID] = nil
+            self.landedBounces.remove(appID)
+            self.bounceEnds[appID] = nil
+            self.updateBouncePanels()
+        }
+    }
+
+    /// Stops every bounce at once, for example when the taskbar or Bounce Icons is turned off.
+    private func clearBounces() {
+        bounceEnds.values.forEach { $0.cancel() }
+        bounceEnds = [:]
+        launchWatch?.cancel()
+        launchWatch = nil
+        if !bounces.isEmpty { bounces = [:] }
+        if !landedBounces.isEmpty { landedBounces = [] }
+        updateBouncePanels()
+    }
+
+    /// Shows the window that carries the bouncing icons above each taskbar while an icon bounces,
+    /// and takes it away when none does.
+    private func updateBouncePanels() {
+        guard settings.taskbarEnabled, !bounces.isEmpty, !panels.isEmpty else {
+            guard !bouncePanels.isEmpty || !liftedIcons.isEmpty else { return }
+            bouncePanels.values.forEach { $0.orderOut(nil) }
+            bouncePanels = [:]
+            if !liftedIcons.isEmpty { liftedIcons = [] }
+            return
+        }
+        let headroom = TaskbarLayout.bounceHeadroom(iconSize: CGFloat(settings.taskbarIconPoints))
+        for (id, bar) in panels {
+            let frame = TaskbarLayout.bounceOverlayFrame(
+                bar: barFrames[id] ?? bar.frame, position: settings.taskbarPosition, headroom: headroom
+            )
+            if let overlay = bouncePanels[id] {
+                if overlay.frame != frame { overlay.setFrame(frame, display: true) }
+            } else {
+                let overlay = TaskbarBouncePanel(
+                    rootView: TaskbarBounceOverlay(controller: self, displayID: id, frames: bar.iconFrames)
+                )
+                overlay.setFrame(frame, display: true)
+                overlay.orderFrontRegardless()
+                bouncePanels[id] = overlay
+            }
+        }
+        for id in Array(bouncePanels.keys) where panels[id] == nil {
+            bouncePanels[id]?.orderOut(nil)
+            bouncePanels[id] = nil
+            let prefix = "\(id)|"
+            let rest = liftedIcons.filter { !$0.hasPrefix(prefix) }
+            if rest != liftedIcons { liftedIcons = rest }
+        }
+    }
+
+    /// Looks a few times a second whether the apps that are opening have opened, then stops.
+    /// macOS announces that an app is about to open, but an app counts as open only once it
+    /// says it has finished launching.
+    private func watchLaunches() {
+        guard launchWatch == nil else { return }
+        launchWatch = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(400))
+                guard let self, !Task.isCancelled else { return }
+                let launching = self.bounces.filter { $0.value.reason == .launching && $0.value.end == nil }
+                guard !launching.isEmpty else {
+                    self.launchWatch = nil
+                    return
+                }
+                let now = Date()
+                for (id, bounce) in launching {
+                    let hasOpened = NSRunningApplication.runningApplications(withBundleIdentifier: id)
+                        .contains { $0.isFinishedLaunching && !$0.isTerminated }
+                    if hasOpened || now.timeIntervalSince(bounce.start) > TaskbarBounceMotion.launchTimeout {
+                        self.stopBounce(id)
+                    }
+                }
+            }
+        }
+    }
+
+    /// A chooser or a message of this app opened. If this app is still in the background a
+    /// moment later, its icon bounces until the person comes to it.
+    private func ownModalBegan() {
+        waitingModals += 1
+        // A timer, so it also runs while the chooser or message is up.
+        let timer = Timer(timeInterval: TaskbarBounceMotion.waitingDelay, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.waitingModals > 0, !NSApp.isActive, let id = Bundle.main.bundleIdentifier else { return }
+                self.startBounce(id, reason: .waiting)
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    private func ownModalEnded() {
+        waitingModals = max(waitingModals - 1, 0)
+        if waitingModals == 0, let id = Bundle.main.bundleIdentifier { stopBounce(id) }
+    }
+
+    /// Starts or stops looking at the Dock's badges, to match the settings.
+    private func updateBadgeWatching() {
+        let isWanted = settings.taskbarEnabled && (settings.taskbarShowBadges || settings.taskbarBounceIcons)
+            && !AppInfo.isRunningTests
+        guard isWanted else {
+            badgeTimer?.invalidate()
+            badgeTimer = nil
+            dockBadges = nil
+            if !badges.isEmpty { badges = [:] }
+            return
+        }
+        guard badgeTimer == nil else {
+            showBadges()
+            return
+        }
+        // The Accessibility API cannot announce that a badge changed, so the Dock is asked
+        // every two seconds. One look is a few dozen short questions to the Dock.
+        let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.readBadges() }
+        }
+        timer.tolerance = 0.5
+        RunLoop.main.add(timer, forMode: .common)
+        badgeTimer = timer
+        readBadges()
+    }
+
+    /// Reads the Dock's badges. An app whose badge is new or went up has something new, so its
+    /// icon bounces a few times, unless that app is the one in front.
+    private func readBadges() {
+        guard badgeTimer != nil else { return }
+        guard let read = badgeReader.badges() else {
+            // Not readable, for example without the Accessibility permission.
+            dockBadges = nil
+            showBadges()
+            return
+        }
+        // The first look only notes what is there. Nothing bounces for a badge that was already showing.
+        let raised = dockBadges.map { DockBadges.raised(from: $0, to: read) } ?? []
+        dockBadges = read
+        showBadges()
+        let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        for id in raised where id != front { startBounce(id, reason: .attention) }
+    }
+
+    private func showBadges() {
+        let shown = settings.taskbarShowBadges ? (dockBadges ?? [:]) : [:]
+        if shown != badges { badges = shown }
+    }
+
     // MARK: - Apple Dock or taskbar
 
     /// The taskbar when it is showing, otherwise the Apple Dock.
@@ -1203,6 +1509,8 @@ final class TaskbarController: UtilityModule {
     func activate(_ app: TaskbarApp) {
         closePopup()
         guard let pid = app.pid, let running = NSRunningApplication(processIdentifier: pid) else {
+            // Like the Dock: the icon bounces until the app has opened.
+            if app.bundleURL != nil { startBounce(app.id, reason: .launching) }
             open(app)
             return
         }
@@ -1303,7 +1611,6 @@ final class TaskbarController: UtilityModule {
     /// Asks first, then has Finder empty the Trash. Finder does the deleting, the same as its own
     /// Empty Trash command. The first use shows the macOS prompt asking to let this app control Finder.
     func emptyTrash() {
-        NSApp.activate()
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = "Empty the Trash?"
@@ -1311,7 +1618,7 @@ final class TaskbarController: UtilityModule {
         // Cancel is first, so pressing Return never deletes anything.
         alert.addButton(withTitle: "Cancel")
         alert.addButton(withTitle: "Empty Trash").hasDestructiveAction = true
-        guard alert.runModal() == .alertSecondButtonReturn else { return }
+        guard FrontModal.run(alert) == .alertSecondButtonReturn else { return }
 
         // The person has already confirmed above, so Finder's own warning is switched off for this
         // one command and then put back the way it was.
@@ -1389,7 +1696,7 @@ final class TaskbarController: UtilityModule {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = message
-        alert.runModal()
+        FrontModal.run(alert)
     }
 
     // MARK: - macOS Dock

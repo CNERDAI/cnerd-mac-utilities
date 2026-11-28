@@ -180,12 +180,11 @@ final class FinderController: UtilityModule {
         guard settings.finderEnabled else { return }
         guard !NSWorkspace.shared.open(folder.url) else { return }
         // Wait a turn, so a right-click menu on the taskbar has closed before the message shows.
-        Task { @MainActor in
-            NSApp.activate()
+        FrontModal.afterThisTurn {
             let alert = NSAlert()
             alert.messageText = "\u{201C}\(folder.title)\u{201D} could not be opened."
             alert.informativeText = "The folder may have been moved or deleted, or it is on a disk that is not connected.\n\n\(folder.url.path)"
-            alert.runModal()
+            FrontModal.run(alert)
         }
     }
 
@@ -193,7 +192,7 @@ final class FinderController: UtilityModule {
     func addFoldersWithPanel() {
         guard settings.finderEnabled else { return }
         // Wait a turn, so a right-click menu on the taskbar has closed before the chooser opens.
-        Task { @MainActor [weak self] in
+        FrontModal.afterThisTurn { [weak self] in
             let panel = NSOpenPanel()
             panel.title = "Add Quick Folders"
             panel.prompt = "Add"
@@ -201,9 +200,9 @@ final class FinderController: UtilityModule {
             panel.canChooseDirectories = true
             panel.canChooseFiles = false
             panel.allowsMultipleSelection = true
-            // The taskbar never takes the keyboard, so bring this app forward for the chooser.
-            NSApp.activate()
-            guard panel.runModal() == .OK else { return }
+            // The taskbar never takes the keyboard, so this app is in the background here.
+            // `FrontModal` puts the chooser in front of the windows of the app that is in front.
+            guard FrontModal.run(panel) == .OK else { return }
             self?.addFolders(panel.urls)
         }
     }

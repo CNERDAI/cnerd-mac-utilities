@@ -37,6 +37,8 @@ struct SettingsSnapshot: Codable, Equatable, Sendable {
     var taskbarCornerStyle: String?
     var taskbarNameSize: String?
     var taskbarShowTrash: Bool?
+    var taskbarBounceIcons: Bool?
+    var taskbarShowBadges: Bool?
     var taskbarPinnedApps: [String]?
     var taskbarAppOrder: [String]?
     var taskbarGroupingEnabled: Bool?

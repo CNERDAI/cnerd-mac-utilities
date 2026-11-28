@@ -574,6 +574,45 @@ enum TaskbarLayout {
         return CGRect(origin: origin, size: size)
     }
 
+    // MARK: Bouncing icons
+
+    /// Extra room next to the bar for an icon of this size to bounce in.
+    static func bounceHeadroom(iconSize: CGFloat) -> CGFloat {
+        (TaskbarBounceMotion.height(iconSize: iconSize) + 4).rounded(.up)
+    }
+
+    /// The frame of the window that carries the bouncing icons: the bar, grown toward the
+    /// middle of the screen by the room the icons need. In screen coordinates.
+    static func bounceOverlayFrame(bar: CGRect, position: TaskbarPosition, headroom: CGFloat) -> CGRect {
+        switch position {
+        case .bottom: CGRect(x: bar.minX, y: bar.minY, width: bar.width, height: bar.height + headroom)
+        case .top: CGRect(x: bar.minX, y: bar.minY - headroom, width: bar.width, height: bar.height + headroom)
+        case .left: CGRect(x: bar.minX, y: bar.minY, width: bar.width + headroom, height: bar.height)
+        case .right: CGRect(x: bar.minX - headroom, y: bar.minY, width: bar.width + headroom, height: bar.height)
+        }
+    }
+
+    /// How far a spot on the bar is from the top left of that window. Only a bar on the bottom
+    /// or the right edge has the extra room before it.
+    static func bounceIconShift(position: TaskbarPosition, headroom: CGFloat) -> CGSize {
+        switch position {
+        case .bottom: CGSize(width: 0, height: headroom)
+        case .right: CGSize(width: headroom, height: 0)
+        case .top, .left: .zero
+        }
+    }
+
+    /// The way an icon goes when it leaves the bar, with y growing downward: away from the edge
+    /// of the screen the bar is on.
+    static func bounceDirection(position: TaskbarPosition) -> CGVector {
+        switch position {
+        case .bottom: CGVector(dx: 0, dy: -1)
+        case .top: CGVector(dx: 0, dy: 1)
+        case .left: CGVector(dx: 1, dy: 0)
+        case .right: CGVector(dx: -1, dy: 0)
+        }
+    }
+
     /// Space other windows should leave free for the bar.
     static func insets(position: TaskbarPosition, thickness: CGFloat, floating: Bool = false) -> ScreenInsets {
         let band = thickness + (floating ? 2 * floatingMargin : 0)

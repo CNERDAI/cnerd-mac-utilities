@@ -456,16 +456,19 @@ private struct TaskbarAppCell: View {
         }
     }
 
-    @ViewBuilder
+    /// The icon with its badge. While the icon bounces, a copy of it bounces in a window above
+    /// the taskbar, and this one hides and tells that window where it is. Icons in a pop-up do
+    /// not bounce.
     private var icon: some View {
-        if let image = app.icon {
-            Image(nsImage: image)
-                .resizable()
-                .frame(width: iconSize, height: iconSize)
-        } else {
-            Image(systemName: AppSymbol.applications)
-                .frame(width: iconSize, height: iconSize)
-        }
+        let isBouncing = displayID != nil && controller.bounces[app.id] != nil
+        let isLifted = displayID.map { controller.isIconLifted(app.id, on: $0) } ?? false
+        return TaskbarIconImage(image: app.icon, size: iconSize, badge: controller.badges[app.id])
+            .opacity(isLifted ? 0 : 1)
+            .background {
+                if isBouncing {
+                    TaskbarIconFrameReporter(appID: app.id, icon: app.icon)
+                }
+            }
     }
 
     /// Name beside the icon. On a side bar every name gets the same width so the rows line up.
@@ -487,6 +490,109 @@ private struct TaskbarAppCell: View {
             .font(.system(size: nameSize))
             .lineLimit(1)
             .frame(height: TaskbarLayout.stackedNameHeight(nameSize: nameSize))
+    }
+}
+
+/// An app's icon with the badge the Dock shows on it, if any. Used on the taskbar, in the
+/// pop-ups, and for the copy that bounces.
+struct TaskbarIconImage: View {
+    let image: NSImage?
+    let size: CGFloat
+    var badge: String?
+
+    var body: some View {
+        Group {
+            if let image {
+                Image(nsImage: image)
+                    .resizable()
+            } else {
+                Image(systemName: AppSymbol.applications)
+            }
+        }
+        .frame(width: size, height: size)
+        .overlay(alignment: .topTrailing) {
+            if let badge {
+                TaskbarBadge(text: DockBadges.display(badge), iconSize: size)
+            }
+        }
+    }
+}
+
+/// The red badge in the corner of an app's icon, like the one in the Dock.
+private struct TaskbarBadge: View {
+    let text: String
+    let iconSize: CGFloat
+
+    var body: some View {
+        let height = max(11, iconSize * 0.42)
+        Text(text)
+            .font(.system(size: height * 0.7, weight: .semibold))
+            .monospacedDigit()
+            .lineLimit(1)
+            .fixedSize()
+            .foregroundStyle(.white)
+            .padding(.horizontal, height * 0.3)
+            .frame(minWidth: height, minHeight: height)
+            .background(Capsule().fill(Color.red))
+            .offset(x: height * 0.3, y: -height * 0.2)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Tells the taskbar window where a bouncing icon is, so its copy starts from the same spot.
+private struct TaskbarIconFrameReporter: View {
+    let appID: String
+    let icon: NSImage?
+
+    @Environment(TaskbarIconFrames.self) private var frames: TaskbarIconFrames?
+
+    var body: some View {
+        GeometryReader { proxy in
+            let frame = proxy.frame(in: .named(TaskbarMenuRegistry.space))
+            Color.clear
+                .onAppear { frames?.set(appID, frame: frame, icon: icon) }
+                .onChange(of: frame) { _, newFrame in frames?.set(appID, frame: newFrame, icon: icon) }
+                .onDisappear { frames?.remove(appID) }
+        }
+    }
+}
+
+/// The icons that are bouncing on one taskbar. This is the content of the window above that
+/// taskbar (`TaskbarBouncePanel`), which has room for an icon to leave the bar. Each icon
+/// starts exactly where its app's icon sits on the bar.
+struct TaskbarBounceOverlay: View {
+    let controller: TaskbarController
+    let displayID: UInt32
+    /// Where the bouncing icons are on the taskbar below.
+    let frames: TaskbarIconFrames
+
+    var body: some View {
+        let position = controller.settings.taskbarPosition
+        let headroom = TaskbarLayout.bounceHeadroom(iconSize: CGFloat(controller.settings.taskbarIconPoints))
+        let shift = TaskbarLayout.bounceIconShift(position: position, headroom: headroom)
+        let direction = TaskbarLayout.bounceDirection(position: position)
+        let bouncing = frames.entries.keys.filter { controller.bounces[$0] != nil }.sorted()
+
+        ZStack(alignment: .topLeading) {
+            Color.clear
+            ForEach(bouncing, id: \.self) { appID in
+                if let entry = frames.entries[appID], let bounce = controller.bounces[appID] {
+                    let height = TaskbarBounceMotion.height(iconSize: entry.frame.height)
+                    TimelineView(.animation) { timeline in
+                        let lift = TaskbarBounceMotion.lift(of: bounce, at: timeline.date, height: height)
+                        TaskbarIconImage(image: entry.icon, size: entry.frame.width, badge: controller.badges[appID])
+                            .offset(
+                                x: entry.frame.minX + shift.width + direction.dx * lift,
+                                y: entry.frame.minY + shift.height + direction.dy * lift
+                            )
+                    }
+                    .onAppear { controller.setIconLifted(true, appID: appID, on: displayID) }
+                    .onDisappear { controller.setIconLifted(false, appID: appID, on: displayID) }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .accessibilityHidden(true)
     }
 }
 

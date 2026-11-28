@@ -91,7 +91,7 @@ final class PermissionsService {
     }
 
     /// Checks for the grant every two seconds, for at most five minutes, after the user asked for it.
-    /// This is the only timer in the app and it stops as soon as access is granted.
+    /// The timer stops as soon as access is granted.
     private func watchForGrant() {
         guard !isAccessibilityTrusted else { return }
         grantWatchDeadline = Date().addingTimeInterval(300)

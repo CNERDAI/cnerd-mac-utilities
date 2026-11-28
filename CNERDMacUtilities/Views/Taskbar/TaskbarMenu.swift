@@ -173,3 +173,26 @@ extension View {
         modifier(TaskbarMenuModifier(edge: edge, isBar: isBar, items: items))
     }
 }
+
+/// Where the icons that bounce are on one taskbar. An app's cell reports its icon here while the
+/// icon bounces, in the same coordinate space as the menu regions. The window above the taskbar
+/// draws the bouncing copy at that spot. See `TaskbarBounceOverlay`.
+@MainActor
+@Observable
+final class TaskbarIconFrames {
+    struct Entry {
+        var frame: CGRect
+        var icon: NSImage?
+    }
+
+    private(set) var entries: [String: Entry] = [:]
+
+    func set(_ appID: String, frame: CGRect, icon: NSImage?) {
+        if let known = entries[appID], known.frame == frame, known.icon === icon { return }
+        entries[appID] = Entry(frame: frame, icon: icon)
+    }
+
+    func remove(_ appID: String) {
+        if entries[appID] != nil { entries[appID] = nil }
+    }
+}
