@@ -20,6 +20,12 @@ final class DockBadgeReader {
 
     /// The bundle identifier of each app the Dock has shown, so an app's Info.plist is read once.
     private var bundleIDs: [URL: String] = [:]
+    /// The Dock's app icons from the last full look, with their bundle identifiers. Looking for
+    /// bouncing icons only reads where these are, which is much quicker than a full look.
+    private var appItems: [(element: AXUIElement, id: String)] = []
+    /// When the Dock's icons were last listed. The list is renewed every few seconds.
+    private var appItemsListedAt: Date?
+    private static let appItemsMaxAge: TimeInterval = 2
 
     /// The badge of every app in the Dock that shows one, by bundle identifier.
     /// Nil when the Dock could not be read, for example without the Accessibility permission.
@@ -32,19 +38,58 @@ final class DockBadgeReader {
         guard let lists = children(of: app) else { return nil }
 
         var result: [String: String] = [:]
+        var items: [(element: AXUIElement, id: String)] = []
         let names = [kAXSubroleAttribute as String, Self.badgeAttribute, Self.urlAttribute]
         for list in lists {
             for item in children(of: list) ?? [] {
                 guard let values = attributes(item, names), values.count == names.count,
                       values[0] as? String == Self.appItemSubrole,
-                      let label = DockBadges.label(values[1] as? String),
                       let url = (values[2] as? NSURL) as URL?,
                       let id = bundleID(for: url)
                 else { continue }
-                result[id] = label
+                items.append((item, id))
+                if let label = DockBadges.label(values[1] as? String) { result[id] = label }
             }
         }
+        appItems = items
+        appItemsListedAt = Date()
         return result
+    }
+
+    /// The apps whose icon is bouncing in the Dock right now. See `DockBounces`.
+    /// Nil when the Dock could not be read, for example without the Accessibility permission.
+    func bouncingApps(dockEdge: DockPosition) -> Set<String>? {
+        guard AXIsProcessTrusted() else { return nil }
+        // The icons move when apps open and quit, so the list is renewed now and then.
+        if appItemsListedAt.map({ Date().timeIntervalSince($0) > Self.appItemsMaxAge }) ?? true {
+            guard badges() != nil else { return nil }
+        }
+        let names = [kAXPositionAttribute as String, kAXSizeAttribute as String, Self.runningAttribute]
+        var items: [DockBounces.Item] = []
+        for (element, id) in appItems {
+            guard let values = attributes(element, names), values.count == names.count,
+                  let position = Self.point(values[0]), let size = Self.size(values[1])
+            else { continue }
+            let isRunning = (values[2] as? NSNumber)?.boolValue ?? false
+            items.append(DockBounces.Item(id: id, frame: CGRect(origin: position, size: size), isRunning: isRunning))
+        }
+        return DockBounces.bouncing(items, dockEdge: dockEdge)
+    }
+
+    private static let runningAttribute = "AXIsApplicationRunning"
+
+    private static func point(_ value: AnyObject) -> CGPoint? {
+        guard CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
+        var point = CGPoint.zero
+        // swiftlint:disable:next force_cast
+        return AXValueGetValue(value as! AXValue, .cgPoint, &point) ? point : nil
+    }
+
+    private static func size(_ value: AnyObject) -> CGSize? {
+        guard CFGetTypeID(value) == AXValueGetTypeID() else { return nil }
+        var size = CGSize.zero
+        // swiftlint:disable:next force_cast
+        return AXValueGetValue(value as! AXValue, .cgSize, &size) ? size : nil
     }
 
     private func bundleID(for url: URL) -> String? {

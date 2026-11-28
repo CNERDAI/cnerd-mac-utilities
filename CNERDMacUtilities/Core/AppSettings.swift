@@ -30,7 +30,19 @@ final class AppSettings {
         case taskbarIconPoints = "taskbar.iconPoints"
         case taskbarNamePosition = "taskbar.namePosition"
         case taskbarGlassBackground = "taskbar.glassBackground"
+        /// Version 1.5.0 shape: "square" or "rounded". Read once to carry the choice over, and
+        /// still written so an older version reads a close match.
         case taskbarCornerStyle = "taskbar.cornerStyle"
+        case taskbarStyle = "taskbar.style"
+        case taskbarLengthMode = "taskbar.lengthMode"
+        case taskbarAlignment = "taskbar.alignment"
+        case taskbarIconSpacing = "taskbar.iconSpacing"
+        case taskbarBarPadding = "taskbar.barPadding"
+        case taskbarEndPadding = "taskbar.endPadding"
+        case taskbarEdgeGap = "taskbar.edgeGap"
+        case taskbarCornerRadius = "taskbar.cornerRadius"
+        case taskbarShowApplicationsButton = "taskbar.showApplicationsButton"
+        case taskbarHoverNames = "taskbar.hoverNames"
         case taskbarNameSize = "taskbar.nameSize"
         case taskbarShowTrash = "taskbar.showTrash"
         case taskbarBounceIcons = "taskbar.bounceIcons"
@@ -81,7 +93,27 @@ final class AppSettings {
     var taskbarNamePosition: TaskbarNamePosition { didSet { store(taskbarNamePosition.rawValue, .taskbarNamePosition) } }
     /// Translucent glass look when on, solid bar when off.
     var taskbarGlassBackground: Bool { didSet { store(taskbarGlassBackground, .taskbarGlassBackground) } }
-    var taskbarCornerStyle: TaskbarCornerStyle { didSet { store(taskbarCornerStyle.rawValue, .taskbarCornerStyle) } }
+    /// The ready-made look last chosen, or Custom once a slider moved. See `applyStyle(_:)`.
+    var taskbarStyle: TaskbarStyle { didSet { store(taskbarStyle.rawValue, .taskbarStyle) } }
+    /// Full Width, or Fit to Icons like the Dock.
+    var taskbarLengthMode: TaskbarLengthMode { didSet { store(taskbarLengthMode.rawValue, .taskbarLengthMode) } }
+    /// Where the icons sit along the bar, or where a bar that fits its icons sits along its edge.
+    var taskbarAlignment: TaskbarAlignment { didSet { store(taskbarAlignment.rawValue, .taskbarAlignment) } }
+    /// Space between two apps, in points. See `TaskbarMetrics` for the ranges.
+    var taskbarIconSpacing: Double { didSet { store(taskbarIconSpacing, .taskbarIconSpacing) } }
+    /// Space between the icons and the long edges of the bar.
+    var taskbarBarPadding: Double { didSet { store(taskbarBarPadding, .taskbarBarPadding) } }
+    /// Space before the first button and after the last one.
+    var taskbarEndPadding: Double { didSet { store(taskbarEndPadding, .taskbarEndPadding) } }
+    /// Gap between the bar and the edge of the screen.
+    var taskbarEdgeGap: Double { didSet { storeShape(taskbarEdgeGap, .taskbarEdgeGap) } }
+    /// How round the bar's corners are.
+    var taskbarCornerRadius: Double { didSet { storeShape(taskbarCornerRadius, .taskbarCornerRadius) } }
+    /// The Applications button at the start of the taskbar.
+    var taskbarShowApplicationsButton: Bool { didSet { store(taskbarShowApplicationsButton, .taskbarShowApplicationsButton) } }
+    /// When on, an app's name shows beside the taskbar while the pointer is on its icon, unless
+    /// the name is already drawn on the bar.
+    var taskbarHoverNames: Bool { didSet { store(taskbarHoverNames, .taskbarHoverNames) } }
     var taskbarNameSize: TaskbarNameSize { didSet { store(taskbarNameSize.rawValue, .taskbarNameSize) } }
     var taskbarShowTrash: Bool { didSet { store(taskbarShowTrash, .taskbarShowTrash) } }
     /// When on, an app's icon bounces while the app opens and when the app has something new.
@@ -126,6 +158,8 @@ final class AppSettings {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        // Before the defaults are registered, so the shape read is one an older version saved.
+        Self.carryOverCornerStyle(in: defaults)
         defaults.register(defaults: [
             Key.windowManagerEnabled.rawValue: true,
             Key.maximizeEnabled.rawValue: true,
@@ -149,6 +183,15 @@ final class AppSettings {
             Key.taskbarShowTrash.rawValue: true,
             Key.taskbarBounceIcons.rawValue: true,
             Key.taskbarShowBadges.rawValue: true,
+            Key.taskbarLengthMode.rawValue: TaskbarLengthMode.full.rawValue,
+            Key.taskbarAlignment.rawValue: TaskbarAlignment.start.rawValue,
+            Key.taskbarIconSpacing.rawValue: Double(TaskbarMetrics.standard.iconSpacing),
+            Key.taskbarBarPadding.rawValue: Double(TaskbarMetrics.standard.barPadding),
+            Key.taskbarEndPadding.rawValue: Double(TaskbarMetrics.standard.endPadding),
+            Key.taskbarEdgeGap.rawValue: Double(TaskbarMetrics.standard.edgeGap),
+            Key.taskbarCornerRadius.rawValue: Double(TaskbarMetrics.standard.cornerRadius),
+            Key.taskbarShowApplicationsButton.rawValue: true,
+            Key.taskbarHoverNames.rawValue: true,
             Key.taskbarGroupingEnabled.rawValue: false,
             Key.taskbarAutoGroupNewApps.rawValue: true,
         ])
@@ -175,7 +218,16 @@ final class AppSettings {
         )
         taskbarNamePosition = TaskbarNamePosition(rawValue: defaults.string(forKey: Key.taskbarNamePosition.rawValue) ?? "") ?? .right
         taskbarGlassBackground = defaults.bool(forKey: Key.taskbarGlassBackground.rawValue)
-        taskbarCornerStyle = TaskbarCornerStyle(rawValue: defaults.string(forKey: Key.taskbarCornerStyle.rawValue) ?? "") ?? .square
+        taskbarStyle = TaskbarStyle(rawValue: defaults.string(forKey: Key.taskbarStyle.rawValue) ?? "") ?? .windows
+        taskbarLengthMode = TaskbarLengthMode(rawValue: defaults.string(forKey: Key.taskbarLengthMode.rawValue) ?? "") ?? .full
+        taskbarAlignment = TaskbarAlignment(rawValue: defaults.string(forKey: Key.taskbarAlignment.rawValue) ?? "") ?? .start
+        taskbarIconSpacing = TaskbarMetrics.clamped(defaults.double(forKey: Key.taskbarIconSpacing.rawValue), to: TaskbarMetrics.iconSpacingRange)
+        taskbarBarPadding = TaskbarMetrics.clamped(defaults.double(forKey: Key.taskbarBarPadding.rawValue), to: TaskbarMetrics.barPaddingRange)
+        taskbarEndPadding = TaskbarMetrics.clamped(defaults.double(forKey: Key.taskbarEndPadding.rawValue), to: TaskbarMetrics.endPaddingRange)
+        taskbarEdgeGap = TaskbarMetrics.clamped(defaults.double(forKey: Key.taskbarEdgeGap.rawValue), to: TaskbarMetrics.edgeGapRange)
+        taskbarCornerRadius = TaskbarMetrics.clamped(defaults.double(forKey: Key.taskbarCornerRadius.rawValue), to: TaskbarMetrics.cornerRadiusRange)
+        taskbarShowApplicationsButton = defaults.bool(forKey: Key.taskbarShowApplicationsButton.rawValue)
+        taskbarHoverNames = defaults.bool(forKey: Key.taskbarHoverNames.rawValue)
         taskbarNameSize = TaskbarNameSize(rawValue: defaults.string(forKey: Key.taskbarNameSize.rawValue) ?? "") ?? .small
         taskbarShowTrash = defaults.bool(forKey: Key.taskbarShowTrash.rawValue)
         taskbarBounceIcons = defaults.bool(forKey: Key.taskbarBounceIcons.rawValue)
@@ -198,6 +250,100 @@ final class AppSettings {
     /// Puts every shortcut back to its default.
     func resetShortcuts() {
         shortcuts = ShortcutAction.defaultShortcuts
+    }
+
+    // MARK: - Taskbar look
+
+    /// The spacing and length of the taskbar, as the layout uses them.
+    var taskbarMetrics: TaskbarMetrics {
+        TaskbarMetrics(
+            iconSpacing: CGFloat(taskbarIconSpacing),
+            barPadding: CGFloat(taskbarBarPadding),
+            endPadding: CGFloat(taskbarEndPadding),
+            edgeGap: CGFloat(taskbarEdgeGap),
+            cornerRadius: CGFloat(taskbarCornerRadius),
+            lengthMode: taskbarLengthMode,
+            alignment: taskbarAlignment
+        )
+    }
+
+    /// The version 1.5.0 shape: Rounded for a bar with rounded corners or a gap to the screen
+    /// edge, Square otherwise. Setting it puts back exactly the look that version had.
+    var taskbarCornerStyle: TaskbarCornerStyle {
+        get { taskbarCornerRadius > 0 || taskbarEdgeGap > 0 ? .rounded : .square }
+        set { batch { applyCornerStyle(newValue) } }
+    }
+
+    /// Sets the sliders and switches of a ready-made look. Icon size, position, and the apps
+    /// themselves are left alone. Custom keeps everything as it is.
+    func applyStyle(_ style: TaskbarStyle) {
+        batch {
+            switch style {
+            case .windows:
+                setMetrics(.standard)
+                taskbarShowApplicationsButton = true
+            case .apple:
+                setMetrics(.apple(iconSize: CGFloat(taskbarIconPoints)))
+                taskbarShowApplicationsButton = false
+                taskbarShowAppNames = false
+                taskbarHoverNames = true
+                taskbarGlassBackground = true
+            case .custom:
+                break
+            }
+            taskbarStyle = style
+        }
+    }
+
+    /// Puts the spacing back to the Windows Taskbar numbers and leaves the switches alone.
+    func resetTaskbarSpacing() {
+        batch {
+            setMetrics(.standard)
+            taskbarStyle = matchesWindowsLook ? .windows : .custom
+        }
+    }
+
+    /// Called when a slider or a picker of the look changes by hand.
+    func markTaskbarStyleCustom() {
+        if taskbarStyle != .custom { taskbarStyle = .custom }
+    }
+
+    private var matchesWindowsLook: Bool {
+        taskbarMetrics == .standard && taskbarShowApplicationsButton
+    }
+
+    private func setMetrics(_ metrics: TaskbarMetrics) {
+        taskbarIconSpacing = Double(metrics.iconSpacing)
+        taskbarBarPadding = Double(metrics.barPadding)
+        taskbarEndPadding = Double(metrics.endPadding)
+        taskbarEdgeGap = Double(metrics.edgeGap)
+        taskbarCornerRadius = Double(metrics.cornerRadius)
+        taskbarLengthMode = metrics.lengthMode
+        taskbarAlignment = metrics.alignment
+    }
+
+    /// The look a version 1.5.0 shape stands for. Only the gap and the corners change.
+    private func applyCornerStyle(_ style: TaskbarCornerStyle) {
+        let shape: TaskbarMetrics = style == .rounded ? .legacyRounded : .standard
+        taskbarEdgeGap = Double(shape.edgeGap)
+        taskbarCornerRadius = Double(shape.cornerRadius)
+        taskbarStyle = matchesWindowsLook ? .windows : .custom
+    }
+
+    /// The first time version 1.6.0 or later runs, the shape chosen in an older version becomes
+    /// the matching slider values, so the taskbar looks exactly as it did. Runs once.
+    static func carryOverCornerStyle(in defaults: UserDefaults) {
+        guard defaults.object(forKey: Key.taskbarStyle.rawValue) == nil else { return }
+        let wasRounded = defaults.string(forKey: Key.taskbarCornerStyle.rawValue) == TaskbarCornerStyle.rounded.rawValue
+        // The style is saved here, before any slider can be, so with no style saved yet no
+        // slider was saved either. Their values can be set without looking.
+        if wasRounded {
+            let shape = TaskbarMetrics.legacyRounded
+            defaults.set(Double(shape.edgeGap), forKey: Key.taskbarEdgeGap.rawValue)
+            defaults.set(Double(shape.cornerRadius), forKey: Key.taskbarCornerRadius.rawValue)
+        }
+        let style: TaskbarStyle = wasRounded ? .custom : .windows
+        defaults.set(style.rawValue, forKey: Key.taskbarStyle.rawValue)
     }
 
     // MARK: - Export and import
@@ -227,6 +373,16 @@ final class AppSettings {
             taskbarNamePosition: taskbarNamePosition.rawValue,
             taskbarGlassBackground: taskbarGlassBackground,
             taskbarCornerStyle: taskbarCornerStyle.rawValue,
+            taskbarStyle: taskbarStyle.rawValue,
+            taskbarLengthMode: taskbarLengthMode.rawValue,
+            taskbarAlignment: taskbarAlignment.rawValue,
+            taskbarIconSpacing: taskbarIconSpacing,
+            taskbarBarPadding: taskbarBarPadding,
+            taskbarEndPadding: taskbarEndPadding,
+            taskbarEdgeGap: taskbarEdgeGap,
+            taskbarCornerRadius: taskbarCornerRadius,
+            taskbarShowApplicationsButton: taskbarShowApplicationsButton,
+            taskbarHoverNames: taskbarHoverNames,
             taskbarNameSize: taskbarNameSize.rawValue,
             taskbarShowTrash: taskbarShowTrash,
             taskbarBounceIcons: taskbarBounceIcons,
@@ -274,7 +430,19 @@ final class AppSettings {
             if let value = snapshot.taskbarIconPoints { taskbarIconPoints = TaskbarIconScale.clamped(value) }
             if let value = snapshot.taskbarNamePosition.flatMap(TaskbarNamePosition.init(rawValue:)) { taskbarNamePosition = value }
             if let value = snapshot.taskbarGlassBackground { taskbarGlassBackground = value }
-            if let value = snapshot.taskbarCornerStyle.flatMap(TaskbarCornerStyle.init(rawValue:)) { taskbarCornerStyle = value }
+            // A file from version 1.5.0 or earlier only has the shape. A newer file also has the
+            // sliders, which then win.
+            if let value = snapshot.taskbarCornerStyle.flatMap(TaskbarCornerStyle.init(rawValue:)) { applyCornerStyle(value) }
+            if let value = snapshot.taskbarLengthMode.flatMap(TaskbarLengthMode.init(rawValue:)) { taskbarLengthMode = value }
+            if let value = snapshot.taskbarAlignment.flatMap(TaskbarAlignment.init(rawValue:)) { taskbarAlignment = value }
+            if let value = snapshot.taskbarIconSpacing { taskbarIconSpacing = TaskbarMetrics.clamped(value, to: TaskbarMetrics.iconSpacingRange) }
+            if let value = snapshot.taskbarBarPadding { taskbarBarPadding = TaskbarMetrics.clamped(value, to: TaskbarMetrics.barPaddingRange) }
+            if let value = snapshot.taskbarEndPadding { taskbarEndPadding = TaskbarMetrics.clamped(value, to: TaskbarMetrics.endPaddingRange) }
+            if let value = snapshot.taskbarEdgeGap { taskbarEdgeGap = TaskbarMetrics.clamped(value, to: TaskbarMetrics.edgeGapRange) }
+            if let value = snapshot.taskbarCornerRadius { taskbarCornerRadius = TaskbarMetrics.clamped(value, to: TaskbarMetrics.cornerRadiusRange) }
+            if let value = snapshot.taskbarShowApplicationsButton { taskbarShowApplicationsButton = value }
+            if let value = snapshot.taskbarHoverNames { taskbarHoverNames = value }
+            if let value = snapshot.taskbarStyle.flatMap(TaskbarStyle.init(rawValue:)) { taskbarStyle = value }
             if let value = snapshot.taskbarNameSize.flatMap(TaskbarNameSize.init(rawValue:)) { taskbarNameSize = value }
             if let value = snapshot.taskbarShowTrash { taskbarShowTrash = value }
             if let value = snapshot.taskbarBounceIcons { taskbarBounceIcons = value }
@@ -311,6 +479,14 @@ final class AppSettings {
 
     private func store(_ value: Any, _ key: Key) {
         defaults.set(value, forKey: key.rawValue)
+        announceChange()
+    }
+
+    /// Stores the edge gap or the corner radius, and the version 1.5.0 shape that matches, so an
+    /// older version of the app reads a close match.
+    private func storeShape(_ value: Double, _ key: Key) {
+        defaults.set(value, forKey: key.rawValue)
+        defaults.set(taskbarCornerStyle.rawValue, forKey: Key.taskbarCornerStyle.rawValue)
         announceChange()
     }
 

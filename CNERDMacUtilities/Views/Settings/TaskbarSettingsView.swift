@@ -39,6 +39,7 @@ struct TaskbarSettingsView: View {
             }
 
             barSection(settings: settings, taskbar: taskbar)
+            lookSection(settings: settings)
             appsSection(settings: settings)
             dockSection(taskbar: taskbar)
         }
@@ -90,14 +91,6 @@ struct TaskbarSettingsView: View {
                 SettingLabel(title: "Position", description: "Which edge of the screen the taskbar uses. This is separate from the Dock's position. You can also press and hold an empty part of the taskbar and drag it to another edge.")
             }
 
-            Picker(selection: $settings.taskbarCornerStyle) {
-                ForEach(TaskbarCornerStyle.allCases) { style in
-                    Text(style.title).tag(style)
-                }
-            } label: {
-                SettingLabel(title: "Edges", description: "Square runs edge to edge like Windows. Rounded floats off the screen edge like the Dock.")
-            }
-
             SettingToggle(
                 title: "Glass Background",
                 description: "Gives the taskbar a see-through glass look. Turn off for a solid bar.",
@@ -128,15 +121,120 @@ struct TaskbarSettingsView: View {
         .disabled(!settings.taskbarEnabled)
     }
 
+    private func lookSection(settings: AppSettings) -> some View {
+        @Bindable var settings = settings
+        let isHorizontal = settings.taskbarPosition.isHorizontal
+        return Section {
+            Picker(selection: Binding(
+                get: { settings.taskbarStyle },
+                set: { settings.applyStyle($0) }
+            )) {
+                ForEach(TaskbarStyle.allCases) { style in
+                    Text(style.title).tag(style)
+                }
+            } label: {
+                SettingLabel(
+                    title: "Style",
+                    description: "Windows Taskbar runs edge to edge. Apple Dock is short, centered, and rounded, with names when you point at an icon. Moving a slider below makes it Custom."
+                )
+            }
+            .pickerStyle(.segmented)
+
+            Picker(selection: Binding(
+                get: { settings.taskbarLengthMode },
+                set: { value in
+                    settings.taskbarLengthMode = value
+                    settings.markTaskbarStyleCustom()
+                }
+            )) {
+                ForEach(TaskbarLengthMode.allCases) { mode in
+                    Text(mode.title).tag(mode)
+                }
+            } label: {
+                SettingLabel(
+                    title: "Bar Length",
+                    description: "Full Width runs the whole edge. Fit to Icons is only as long as what is on it, and grows and shrinks as apps open and quit."
+                )
+            }
+
+            Picker(selection: Binding(
+                get: { settings.taskbarAlignment },
+                set: { value in
+                    settings.taskbarAlignment = value
+                    settings.markTaskbarStyleCustom()
+                }
+            )) {
+                ForEach(TaskbarAlignment.allCases) { alignment in
+                    Text(alignment.title(isHorizontal: isHorizontal)).tag(alignment)
+                }
+            } label: {
+                SettingLabel(
+                    title: "Alignment",
+                    description: settings.taskbarLengthMode == .fit
+                        ? "Where the bar sits along its edge of the screen."
+                        : "Where the icons sit along the bar. Center puts the buttons and apps together in the middle."
+                )
+            }
+
+            TaskbarSpacingRow(
+                title: "Icon Spacing", description: "Space between two apps.",
+                value: settings.taskbarIconSpacing, range: TaskbarMetrics.iconSpacingRange
+            ) { settings.taskbarIconSpacing = $0 } changed: { settings.markTaskbarStyleCustom() }
+
+            TaskbarSpacingRow(
+                title: "Bar Padding", description: "Space between the icons and the long edges of the bar. More makes the bar thicker.",
+                value: settings.taskbarBarPadding, range: TaskbarMetrics.barPaddingRange
+            ) { settings.taskbarBarPadding = $0 } changed: { settings.markTaskbarStyleCustom() }
+
+            TaskbarSpacingRow(
+                title: "End Padding", description: "Space before the first button and after the last one.",
+                value: settings.taskbarEndPadding, range: TaskbarMetrics.endPaddingRange
+            ) { settings.taskbarEndPadding = $0 } changed: { settings.markTaskbarStyleCustom() }
+
+            TaskbarSpacingRow(
+                title: "Edge Gap", description: "How far the bar floats off the edge of the screen. Zero sits it on the edge.",
+                value: settings.taskbarEdgeGap, range: TaskbarMetrics.edgeGapRange
+            ) { settings.taskbarEdgeGap = $0 } changed: { settings.markTaskbarStyleCustom() }
+
+            TaskbarSpacingRow(
+                title: "Corner Radius", description: "Zero for square corners. Higher is rounder, up to fully round ends.",
+                value: settings.taskbarCornerRadius, range: TaskbarMetrics.cornerRadiusRange
+            ) { settings.taskbarCornerRadius = $0 } changed: { settings.markTaskbarStyleCustom() }
+
+            HStack {
+                Spacer()
+                Button("Reset Spacing") { settings.resetTaskbarSpacing() }
+                    .disabled(settings.taskbarMetrics == .standard)
+            }
+        } header: {
+            Text("Look and Spacing")
+        } footer: {
+            Text("The taskbar follows each slider as you drag it. Reset Spacing puts the sliders, Bar Length, and Alignment back to the Windows Taskbar numbers. Windows keep clear of the whole edge the taskbar is on, even when the bar is short.")
+        }
+        .disabled(!settings.taskbarEnabled)
+    }
+
     private func appsSection(settings: AppSettings) -> some View {
         @Bindable var settings = settings
         return Section {
             TaskbarIconSizeRow(settings: settings)
 
             SettingToggle(
+                title: "Show Applications Button",
+                description: "The button at the start of the taskbar that opens the Applications folder. Turn it off for a shorter bar. Right-click any app or an empty part of the taskbar to reach these settings.",
+                isOn: $settings.taskbarShowApplicationsButton
+            )
+
+            SettingToggle(
                 title: "Show App Names",
                 description: "Shows each app's name with its icon. Turn off for icons only.",
                 isOn: $settings.taskbarShowAppNames
+            )
+
+            SettingToggle(
+                title: "Show App Names on Hover",
+                description: "Shows an app's name beside the taskbar while the pointer is on its icon, the way the Dock does. Only when the name is not already on the bar.",
+                isOn: $settings.taskbarHoverNames
             )
 
             Picker(selection: $settings.taskbarNamePosition) {
@@ -165,7 +263,7 @@ struct TaskbarSettingsView: View {
 
             SettingToggle(
                 title: "Bounce Icons",
-                description: "An app's icon bounces while the app opens, and a few times when the app has something new for you, the way it does in the Dock.",
+                description: "An app's icon bounces while the app opens, while the app bounces in the Dock to ask for you, and a few times when the app has something new for you.",
                 isOn: $settings.taskbarBounceIcons
             )
 
@@ -177,7 +275,7 @@ struct TaskbarSettingsView: View {
 
             if settings.taskbarBounceIcons || settings.taskbarShowBadges, !environment.permissions.isAccessibilityTrusted {
                 NoticeRow(
-                    text: "Badges are read from the Dock, and macOS requires the Accessibility permission for that. Allow it in General Settings. Until then no badges show, and icons only bounce while an app opens.",
+                    text: "Badges and bouncing are read from the Dock, and macOS requires the Accessibility permission for that. Allow it in General Settings. Until then no badges show, and icons only bounce while an app opens.",
                     kind: .warning
                 )
             }
@@ -248,6 +346,57 @@ struct TaskbarSettingsView: View {
             Text("macOS Dock")
         } footer: {
             Text("Auto-hide, position, and size change the real Dock through System Events. macOS asks once for permission. macOS shows the Dock on one display at a time and offers no way to change that.")
+        }
+    }
+}
+
+/// A spacing slider with its value in points. The taskbar follows as the slider is dragged.
+private struct TaskbarSpacingRow: View {
+    let title: String
+    let description: String
+    let value: Double
+    let range: ClosedRange<Double>
+    let set: (Double) -> Void
+    /// Called after a change made by hand.
+    let changed: () -> Void
+
+    init(
+        title: String, description: String, value: Double, range: ClosedRange<Double>,
+        set: @escaping (Double) -> Void, changed: @escaping () -> Void
+    ) {
+        self.title = title
+        self.description = description
+        self.value = value
+        self.range = range
+        self.set = set
+        self.changed = changed
+    }
+
+    var body: some View {
+        LabeledContent {
+            HStack(spacing: 8) {
+                Slider(
+                    value: Binding(
+                        get: { value },
+                        set: { newValue in
+                            let points = TaskbarMetrics.clamped(newValue, to: range)
+                            guard points != value else { return }
+                            set(points)
+                            changed()
+                        }
+                    ),
+                    in: range
+                )
+                .frame(width: 200)
+                .accessibilityLabel(title)
+
+                Text("\(Int(value)) pt")
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .frame(width: 40, alignment: .trailing)
+            }
+        } label: {
+            SettingLabel(title: title, description: description)
         }
     }
 }

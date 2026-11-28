@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import Observation
 import UniformTypeIdentifiers
 
@@ -77,6 +78,21 @@ final class TaskbarController: UtilityModule {
     @ObservationIgnored private var waitingModals = 0
     /// Where each taskbar is, or is sliding to.
     @ObservationIgnored private var barFrames: [UInt32: NSRect] = [:]
+    /// The free part of each display the bar sits in, from the last refresh.
+    @ObservationIgnored private var barUsables: [UInt32: NSRect] = [:]
+    /// True when the bars need new frames but an app is being dragged across them. A taskbar
+    /// window is never resized in the middle of a drag (see `TaskbarHostingView`).
+    @ObservationIgnored private var isLayoutHeld = false
+    @ObservationIgnored private var heldLayoutCheck: Task<Void, Never>?
+    /// The name that shows beside the taskbar while the pointer is on an icon.
+    @ObservationIgnored private var hoverLabel: TaskbarLabelPanel?
+    @ObservationIgnored private var hoverDelay: Task<Void, Never>?
+    /// When the last name went away. A name that follows soon after shows at once, like the Dock's.
+    @ObservationIgnored private var hoverHiddenAt: Date?
+    /// Looks a few times a second whether an app bounces in the Dock. See `readDockBounces`.
+    @ObservationIgnored private var dockBounceTimer: Timer?
+    /// When each app was last seen bouncing in the Dock.
+    @ObservationIgnored private var dockBounceSeen: [String: Date] = [:]
 
     /// The pop-up that is open, if any: Hidden Apps, or the More pop-up of one taskbar.
     private(set) var shownPopup: TaskbarPopup?
@@ -146,7 +162,7 @@ final class TaskbarController: UtilityModule {
             self?.closePopup()
             // The app in front has the person's attention, so its icon stops bouncing.
             if let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
-               self?.bounces[front]?.reason == .attention {
+               let reason = self?.bounces[front]?.reason, reason == .attention || reason == .dockAttention {
                 self?.stopBounce(front)
             }
         }
@@ -171,7 +187,7 @@ final class TaskbarController: UtilityModule {
             if let id = Bundle.main.bundleIdentifier { self?.stopBounce(id) }
         }
         // Badges are read from the Dock, which needs the Accessibility permission.
-        NotificationCenter.default.observeOnMain(.accessibilityTrustDidChange) { [weak self] in self?.readBadges() }
+        NotificationCenter.default.observeOnMain(.accessibilityTrustDidChange) { [weak self] in self?.updateBadgeWatching() }
         // This app's own windows report when they land on another display.
         NotificationCenter.default.observeOnMain(NSWindow.didChangeScreenNotification) { [weak self] in
             self?.scheduleWindowCheck()
@@ -220,11 +236,10 @@ final class TaskbarController: UtilityModule {
             iconSize: CGFloat(settings.taskbarIconPoints),
             showNames: settings.taskbarShowAppNames,
             namePosition: settings.taskbarNamePosition,
-            nameSize: settings.taskbarNameSize.points
+            nameSize: settings.taskbarNameSize.points,
+            metrics: settings.taskbarMetrics
         )
     }
-
-    private var isFloating: Bool { settings.taskbarCornerStyle == .rounded }
 
     // MARK: - Taskbar panels
 
@@ -240,6 +255,8 @@ final class TaskbarController: UtilityModule {
             if !barLengths.isEmpty { barLengths = [:] }
             if !displays.isEmpty { displays = [] }
             barFrames = [:]
+            barUsables = [:]
+            hideHoverLabel()
             updateWindowTracking()
             reloadApps()
             updateBadgeWatching()
@@ -259,51 +276,35 @@ final class TaskbarController: UtilityModule {
         removePanels(keeping: Set(wanted.map(\.id)))
 
         var lengths: [UInt32: CGFloat] = [:]
+        let metrics = settings.taskbarMetrics
         for (id, screen) in wanted {
             // Placed inside the usable area, so it never covers the menu bar or a visible Dock.
             // When the Dock hides or moves, the usable area changes and the taskbar follows.
-            let frame = TaskbarLayout.frame(
-                in: screen.usableFrame(dockIsHidden: dockIsHidden),
-                position: settings.taskbarPosition,
-                thickness: thickness,
-                floating: isFloating
-            )
-            lengths[id] = settings.taskbarPosition.isHorizontal ? frame.width : frame.height
-            barFrames[id] = frame
-            if let panel = panels[id] {
-                if panel.frame != frame {
-                    let current = panel.frame
-                    let sameThickness = settings.taskbarPosition.isHorizontal
-                        ? current.height == frame.height
-                        : current.width == frame.width
-                    if sameThickness {
-                        // Slide to the new spot instead of jumping.
-                        NSAnimationContext.runAnimationGroup { context in
-                            context.duration = 0.25
-                            panel.animator().setFrame(frame, display: true)
-                        }
-                    } else {
-                        // The bar itself changed size, for example while the icon size slider is dragged.
-                        // Follow right away so the bar keeps up with the pointer.
-                        panel.setFrame(frame, display: true)
-                    }
-                }
-                if !panel.isVisible { panel.orderFrontRegardless() }
-            } else {
+            let usable = screen.usableFrame(dockIsHidden: dockIsHidden)
+            barUsables[id] = usable
+            // The apps are fitted to the whole room along the edge. A bar that fits its icons is
+            // then made as short as what ended up on it (`layoutBars`).
+            lengths[id] = TaskbarLayout.roomLength(in: usable, position: settings.taskbarPosition, metrics: metrics)
+            if panels[id] == nil {
                 let panel = TaskbarPanel(rootView: TaskbarView(controller: self, displayID: id))
                 panel.onBarDrag = { [weak self, weak panel] phase in
                     guard let panel else { return }
                     self?.handleBarDrag(phase, from: panel)
                 }
-                panel.setFrame(frame, display: true)
-                panel.orderFrontRegardless()
+                panel.onHover = { [weak self, weak panel] name, anchor in
+                    guard let panel else { return }
+                    self?.hover(name, anchor: anchor, on: panel)
+                }
+                panel.setFrame(TaskbarLayout.frame(
+                    in: usable, position: settings.taskbarPosition, thickness: thickness, metrics: metrics
+                ), display: true)
                 panels[id] = panel
             }
         }
+        if lengths != barLengths { barLengths = lengths }
         if visibleBarCount != panels.count { visibleBarCount = panels.count }
         let displays = wanted.map(\.id)
         if displays != barDisplays { barDisplays = displays }
-        if lengths != barLengths { barLengths = lengths }
         let mainScreen = NSScreen.screens.first
         let shown = wanted.map { item in
             TaskbarDisplay(
@@ -314,10 +315,84 @@ final class TaskbarController: UtilityModule {
         if shown != self.displays { self.displays = shown }
         updateWindowTracking()
         reloadApps()
+        layoutBars()
+        for panel in panels.values where !panel.isVisible { panel.orderFrontRegardless() }
         updatePopupPanel()
         updateBadgeWatching()
         if settings.taskbarBounceIcons { updateBouncePanels() } else { clearBounces() }
+        if !settings.taskbarHoverNames { hideHoverLabel() }
         bringDockBackIfNoBar()
+    }
+
+    /// Gives every taskbar its frame: the whole room along its edge, or, with Fit to Icons, just
+    /// long enough for what is on it, at the start, center, or end of the edge.
+    ///
+    /// Runs after anything that changes what a bar shows. Bars that keep their thickness slide to
+    /// their new frame. While an app is being dragged across the taskbar the bars keep their
+    /// frames, and get the new ones once the mouse button is up.
+    private func layoutBars() {
+        guard settings.taskbarEnabled, !panels.isEmpty else { return }
+        if isAppDragInProgress {
+            holdLayoutUntilDragEnds()
+            return
+        }
+        isLayoutHeld = false
+        let metrics = settings.taskbarMetrics
+        let position = settings.taskbarPosition
+        let thickness = thickness
+        var changed = false
+        for (id, panel) in panels {
+            guard let usable = barUsables[id] else { continue }
+            let length: CGFloat? = metrics.lengthMode == .fit ? content(for: id).length + TaskbarLayout.fitSlack : nil
+            let frame = TaskbarLayout.frame(in: usable, position: position, thickness: thickness, metrics: metrics, length: length)
+            barFrames[id] = frame
+            guard panel.frame != frame else { continue }
+            changed = true
+            let current = panel.frame
+            let sameThickness = position.isHorizontal ? current.height == frame.height : current.width == frame.width
+            // Small steps, such as a spacing slider being dragged, follow right away. Bigger
+            // changes, such as an app opening on a bar that fits its icons, slide.
+            let step = max(abs(current.minX - frame.minX), abs(current.minY - frame.minY),
+                           abs(current.width - frame.width), abs(current.height - frame.height))
+            if sameThickness && panel.isVisible && step > 8 {
+                // Slide to the new spot instead of jumping.
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = 0.25
+                    panel.animator().setFrame(frame, display: true)
+                }
+            } else {
+                // The bar itself changed size, for example while the icon size slider is dragged.
+                // Follow right away so the bar keeps up with the pointer.
+                panel.setFrame(frame, display: true)
+            }
+        }
+        if changed {
+            hideHoverLabel()
+            if settings.taskbarBounceIcons { updateBouncePanels() }
+        }
+    }
+
+    /// True while an app is being dragged with the mouse button down. A drag that was let go
+    /// outside the taskbar never reports its end, so the button is what counts.
+    private var isAppDragInProgress: Bool {
+        (draggedAppID != nil || draggedGroupID != nil) && NSEvent.pressedMouseButtons & 1 != 0
+    }
+
+    /// Looks a few times a second for the end of the drag, then lays the bars out.
+    private func holdLayoutUntilDragEnds() {
+        isLayoutHeld = true
+        guard heldLayoutCheck == nil else { return }
+        heldLayoutCheck = Task { @MainActor [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(200))
+                guard let self, !Task.isCancelled else { return }
+                if !self.isAppDragInProgress {
+                    self.heldLayoutCheck = nil
+                    if self.isLayoutHeld { self.layoutBars() }
+                    return
+                }
+            }
+        }
     }
 
     /// The Mac must never be left with no taskbar and no Dock.
@@ -339,7 +414,7 @@ final class TaskbarController: UtilityModule {
         guard settings.taskbarEnabled, settings.taskbarReserveSpace,
               let id = Self.displayID(of: screen), panels[id] != nil
         else { return .zero }
-        return TaskbarLayout.insets(position: settings.taskbarPosition, thickness: thickness, floating: isFloating)
+        return TaskbarLayout.insets(position: settings.taskbarPosition, thickness: thickness, metrics: settings.taskbarMetrics)
     }
 
     private func removePanels(keeping ids: Set<UInt32>) {
@@ -348,6 +423,8 @@ final class TaskbarController: UtilityModule {
             panels[id]?.orderOut(nil)
             panels[id] = nil
             barFrames[id] = nil
+            barUsables[id] = nil
+            hideHoverLabel()
         }
         if visibleBarCount != panels.count { visibleBarCount = panels.count }
     }
@@ -400,6 +477,7 @@ final class TaskbarController: UtilityModule {
             if barDrag == nil {
                 guard let screen = panel.screen ?? NSScreen.main else { return }
                 closePopup()
+                hideHoverLabel()
                 // Read once per drag. The Dock does not change while the button is held down.
                 barDrag = BarDrag(
                     target: settings.taskbarPosition,
@@ -413,11 +491,17 @@ final class TaskbarController: UtilityModule {
                 for: point, bar: drag.bar, home: settings.taskbarPosition, screen: drag.screen, current: drag.target
             )
             barDrag = drag
+            let metrics = settings.taskbarMetrics
+            let targetThickness = thickness(at: drag.target)
+            // A bar that fits its icons keeps about the length it has now.
+            let length: CGFloat? = metrics.lengthMode == .fit
+                ? (settings.taskbarPosition.isHorizontal ? drag.bar.width : drag.bar.height)
+                : nil
             let frame = TaskbarLayout.frame(
-                in: drag.usable, position: drag.target, thickness: thickness(at: drag.target), floating: isFloating
+                in: drag.usable, position: drag.target, thickness: targetThickness, metrics: metrics, length: length
             )
             if barDragPreview == nil { barDragPreview = TaskbarDragPreview() }
-            barDragPreview?.show(frame: frame, cornerRadius: isFloating ? TaskbarLayout.roundedCornerRadius : 0)
+            barDragPreview?.show(frame: frame, cornerRadius: metrics.radius(thickness: targetThickness))
         case .ended:
             // The bar lands where the outline last showed, so what was seen is what happens.
             let target = barDrag?.target
@@ -503,6 +587,8 @@ final class TaskbarController: UtilityModule {
             )
         }
         if background != chosenBackgroundApps { chosenBackgroundApps = background }
+        // A bar that fits its icons grows and shrinks as apps open and quit.
+        if settings.taskbarLengthMode == .fit { layoutBars() }
     }
 
     /// This app's icon for the taskbar and App Icon Controls.
@@ -583,7 +669,8 @@ final class TaskbarController: UtilityModule {
         let measuresNames = position.isHorizontal && settings.taskbarShowAppNames && settings.taskbarNamePosition.isBeside
         let isChosenApps = showsChosenApps(on: display)
         let showsButtons = showsButtons(on: display)
-        let fit = TaskbarFitting.fit(TaskbarFitRequest(
+        let showsApplications = showsButtons && settings.taskbarShowApplicationsButton
+        let request = TaskbarFitRequest(
             barLength: barLengths[display] ?? .greatestFiniteMagnitude,
             isHorizontal: position.isHorizontal,
             iconSize: CGFloat(settings.taskbarIconPoints),
@@ -594,12 +681,22 @@ final class TaskbarController: UtilityModule {
             nameWidths: measuresNames ? barApps.map { nameWidth($0.name, size: nameSize) } : [],
             showsHiddenButton: showsButtons && !hiddenApps.isEmpty,
             showsTrash: showsButtons && settings.taskbarShowTrash,
-            showsApplicationsButton: showsButtons
-        ))
-        guard fit.visibleCount < barApps.count else {
+            showsApplicationsButton: showsApplications,
+            metrics: settings.taskbarMetrics
+        )
+        let fit = TaskbarFitting.fit(request)
+        let hasOverflow = fit.visibleCount < barApps.count
+        let appsLength = TaskbarFitting.appsLength(
+            request, iconSize: fit.iconSize, showNames: fit.showNames, visibleCount: fit.visibleCount
+        )
+        let length = TaskbarFitting.length(
+            request, iconSize: fit.iconSize, showNames: fit.showNames, visibleCount: fit.visibleCount, showsMore: hasOverflow
+        )
+        guard hasOverflow else {
             return TaskbarBarContent(
                 sections: all, overflow: [], iconSize: fit.iconSize, showNames: fit.showNames,
-                showsButtons: showsButtons, isChosenApps: isChosenApps
+                showsButtons: showsButtons, isChosenApps: isChosenApps,
+                showsApplicationsButton: showsApplications, appsLength: appsLength, length: length
             )
         }
 
@@ -616,7 +713,10 @@ final class TaskbarController: UtilityModule {
             iconSize: fit.iconSize,
             showNames: fit.showNames,
             showsButtons: showsButtons,
-            isChosenApps: isChosenApps
+            isChosenApps: isChosenApps,
+            showsApplicationsButton: showsApplications,
+            appsLength: appsLength,
+            length: length
         )
     }
 
@@ -722,6 +822,7 @@ final class TaskbarController: UtilityModule {
         }
         guard next != appDisplays else { return }
         appDisplays = next
+        layoutBars()
         updatePopupPanel()
     }
 
@@ -1040,6 +1141,7 @@ final class TaskbarController: UtilityModule {
         retiredPopupPanel = nil
         draggedAppID = id
         draggedGroupID = nil
+        hideHoverLabel()
     }
 
     func beginGroupDrag(_ id: String) {
@@ -1050,6 +1152,7 @@ final class TaskbarController: UtilityModule {
     func endDrag() {
         draggedAppID = nil
         draggedGroupID = nil
+        if isLayoutHeld { layoutBars() }
         guard retiredPopupPanel != nil else { return }
         // Let go of the closed pop-up a turn later, once macOS has finished the drag.
         Task { @MainActor [weak self] in
@@ -1178,6 +1281,7 @@ final class TaskbarController: UtilityModule {
             if wasOpen { return }
         }
         guard !apps(in: popup).isEmpty else { return }
+        hideHoverLabel()
         // Without a button frame (for example when VoiceOver presses the button), use the end of the taskbar.
         let bar: TaskbarPanel? = switch popup {
         case .hiddenApps: panels.values.first
@@ -1229,13 +1333,66 @@ final class TaskbarController: UtilityModule {
     private func popupFrame(for popup: TaskbarPopup) -> NSRect? {
         guard let anchor = popupAnchor else { return nil }
         let center = NSPoint(x: anchor.midX, y: anchor.midY)
-        guard let bar = panels.values.first(where: { $0.frame.contains(center) }),
-              let screen = bar.screen ?? NSScreen.main
-        else { return nil }
+        // A bar that fits its icons can get shorter or move while its pop-up is open, so the
+        // button may no longer be on it. Any spot along the bar's edge of its display still counts.
+        let barID = panels.first(where: { $0.value.frame.contains(center) })?.key
+            ?? panels.keys.first(where: { id in
+                guard let usable = barUsables[id] else { return false }
+                return TaskbarLayout.frame(
+                    in: usable, position: settings.taskbarPosition, thickness: thickness, metrics: settings.taskbarMetrics
+                ).contains(center)
+            })
+        guard let barID, let bar = panels[barID], let screen = bar.screen ?? NSScreen.main else { return nil }
         let size = TaskbarLayout.hiddenPopupSize(count: apps(in: popup).count, iconSize: CGFloat(settings.taskbarIconPoints))
         return TaskbarLayout.hiddenPopupFrame(
-            size: size, anchor: anchor, bar: bar.frame, screen: screen.frame, position: settings.taskbarPosition
+            size: size, anchor: anchor, bar: barFrames[barID] ?? bar.frame, screen: screen.frame, position: settings.taskbarPosition
         )
+    }
+
+    // MARK: - App names on hover
+
+    /// Called by a taskbar as the pointer moves over it. `name` is what to show, nil for nothing,
+    /// and `anchor` is the screen frame of the icon or button under the pointer.
+    private func hover(_ name: String?, anchor: NSRect?, on panel: TaskbarPanel) {
+        guard let name, let anchor, settings.taskbarEnabled, settings.taskbarHoverNames,
+              shownPopup == nil, barDrag == nil, !isAppDragInProgress
+        else {
+            hideHoverLabel()
+            return
+        }
+        hoverDelay?.cancel()
+        // Like the Dock: a short wait on the first icon, then names follow the pointer at once.
+        let isQuick = hoverLabel?.isVisible == true || hoverHiddenAt.map { Date().timeIntervalSince($0) < 0.4 } == true
+        guard !isQuick else {
+            showHoverLabel(name, anchor: anchor, bar: panel.frame, screen: panel.screen)
+            return
+        }
+        hoverDelay = Task { @MainActor [weak self, weak panel] in
+            try? await Task.sleep(for: .milliseconds(150))
+            guard let self, let panel, !Task.isCancelled else { return }
+            self.showHoverLabel(name, anchor: anchor, bar: panel.frame, screen: panel.screen)
+        }
+    }
+
+    private func showHoverLabel(_ name: String, anchor: NSRect, bar: NSRect, screen: NSScreen?) {
+        guard let screen = screen ?? NSScreen.main else { return }
+        let label = hoverLabel ?? TaskbarLabelPanel()
+        hoverLabel = label
+        label.show(name) { size in
+            TaskbarLayout.hoverLabelFrame(
+                size: size, anchor: anchor, bar: bar, screen: screen.frame, position: settings.taskbarPosition
+            )
+        }
+    }
+
+    /// Takes the name away, for example when the pointer leaves the taskbar, a button is pressed,
+    /// a drag starts, or a pop-up or menu opens.
+    func hideHoverLabel() {
+        hoverDelay?.cancel()
+        hoverDelay = nil
+        guard let label = hoverLabel, label.isVisible else { return }
+        label.orderOut(nil)
+        hoverHiddenAt = Date()
     }
 
     /// A click anywhere outside the pop-up and the taskbars closes the pop-up, like a menu.
@@ -1427,6 +1584,7 @@ final class TaskbarController: UtilityModule {
     private func updateBadgeWatching() {
         let isWanted = settings.taskbarEnabled && (settings.taskbarShowBadges || settings.taskbarBounceIcons)
             && !AppInfo.isRunningTests
+        updateDockBounceWatching()
         guard isWanted else {
             badgeTimer?.invalidate()
             badgeTimer = nil
@@ -1470,6 +1628,47 @@ final class TaskbarController: UtilityModule {
     private func showBadges() {
         let shown = settings.taskbarShowBadges ? (dockBadges ?? [:]) : [:]
         if shown != badges { badges = shown }
+    }
+
+    /// Starts or stops looking for apps that bounce in the Dock, to match the settings.
+    ///
+    /// An app that needs you, such as Messages with a new message or an installer that finished,
+    /// bounces its Dock icon. Only the Dock's icon moves, so the Dock is asked where its icons
+    /// are a few times a second. One look takes under a millisecond (measured on macOS 27.2.1
+    /// with 36 Dock icons), and it only runs while a taskbar shows with Bounce Icons on.
+    private func updateDockBounceWatching() {
+        let isWanted = settings.taskbarEnabled && settings.taskbarBounceIcons && !panels.isEmpty
+            && !AppInfo.isRunningTests && AXIsProcessTrusted()
+        guard isWanted else {
+            dockBounceTimer?.invalidate()
+            dockBounceTimer = nil
+            for (id, _) in dockBounceSeen where bounces[id]?.reason == .dockAttention { stopBounce(id) }
+            dockBounceSeen = [:]
+            return
+        }
+        guard dockBounceTimer == nil else { return }
+        let timer = Timer(timeInterval: 0.3, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.readDockBounces() }
+        }
+        timer.tolerance = 0.1
+        RunLoop.main.add(timer, forMode: .common)
+        dockBounceTimer = timer
+    }
+
+    /// Bounces the icon of every app that bounces in the Dock, for as long as the Dock's does.
+    private func readDockBounces() {
+        guard dockBounceTimer != nil, let bouncing = badgeReader.bouncingApps(dockEdge: dockPosition) else { return }
+        let now = Date()
+        let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        for id in bouncing {
+            dockBounceSeen[id] = now
+            // An app that is already bouncing keeps its own bounce, for example while it opens.
+            if bounces[id] == nil, id != front { startBounce(id, reason: .dockAttention) }
+        }
+        for (id, seen) in dockBounceSeen where now.timeIntervalSince(seen) > DockBounces.holdTime {
+            dockBounceSeen[id] = nil
+            if bounces[id]?.reason == .dockAttention { stopBounce(id) }
+        }
     }
 
     // MARK: - Apple Dock or taskbar

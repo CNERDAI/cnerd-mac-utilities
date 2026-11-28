@@ -10,6 +10,9 @@ struct TaskbarBounce: Equatable, Sendable {
         case attention
         /// This app is waiting for an answer in a window. The icon bounces until the app is in front.
         case waiting
+        /// The app's icon is bouncing in the Dock, the way an app asks for attention when it needs
+        /// you. The icon bounces for as long as the Dock's does.
+        case dockAttention
     }
 
     var reason: Reason
@@ -59,6 +62,43 @@ enum TaskbarBounceMotion {
     /// When a bounce that makes a set number of trips is over.
     static func end(start: Date, bounces: Int) -> Date {
         start.addingTimeInterval(Double(max(bounces, 1)) * period)
+    }
+}
+
+/// Rules for telling which apps bounce in the Dock.
+///
+/// macOS does not tell other apps when an app asks for attention, and the Dock does not announce
+/// it either. But while an icon bounces, the Dock reports that icon's frame moving away from the
+/// row the other icons rest on (measured on macOS 27.2.1, with the Dock showing and hidden).
+/// Comparing each icon's outer edge with the others' tells the bouncing ones apart. Hover
+/// magnification grows icons away from the screen edge, so their outer edge stays put.
+enum DockBounces {
+    /// How far an icon has to be off the row to count as bouncing, in points.
+    static let threshold: CGFloat = 3
+    /// How long an app counts as still bouncing after the Dock last showed it in the air. The
+    /// Dock rests about a second between bounces.
+    static let holdTime: TimeInterval = 1.6
+
+    struct Item: Equatable, Sendable {
+        var id: String
+        /// The item's frame as the Accessibility API gives it, with y growing downward.
+        var frame: CGRect
+        var isRunning: Bool
+    }
+
+    /// The running apps whose Dock icon is off the row the others rest on.
+    static func bouncing(_ items: [Item], dockEdge: DockPosition) -> Set<String> {
+        guard items.count >= 2 else { return [] }
+        func outerEdge(_ frame: CGRect) -> CGFloat {
+            switch dockEdge {
+            case .bottom: frame.maxY
+            case .left: frame.minX
+            case .right: frame.maxX
+            }
+        }
+        let edges = items.map { outerEdge($0.frame) }.sorted()
+        let resting = edges[edges.count / 2]
+        return Set(items.filter { $0.isRunning && abs(outerEdge($0.frame) - resting) > threshold }.map(\.id))
     }
 }
 

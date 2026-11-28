@@ -27,7 +27,19 @@ private struct TaskbarBar: View {
     private var settings: AppSettings { controller.settings }
     private var position: TaskbarPosition { settings.taskbarPosition }
     private var isHorizontal: Bool { position.isHorizontal }
-    private var isRounded: Bool { settings.taskbarCornerStyle == .rounded }
+    private var metrics: TaskbarMetrics { settings.taskbarMetrics }
+    /// The corner radius as drawn. Zero for square corners.
+    private var radius: CGFloat { metrics.radius(thickness: controller.thickness) }
+    /// True for a bar with rounded corners or a gap to the screen edge. It gets an outline all round.
+    private var isOutlined: Bool { radius > 0 || metrics.isFloating }
+    /// Names on hover, and the system tooltips only while those are off.
+    private var showsTooltips: Bool { !settings.taskbarHoverNames }
+    /// A full-width bar with its icons at the start keeps the Windows layout: Applications and the
+    /// apps at the start, Hidden Apps and the Trash at the far end. Any other layout keeps
+    /// everything together, so it can be centered or put at the end.
+    private var keepsWindowsLayout: Bool {
+        metrics.lengthMode == .full && metrics.alignment == .start
+    }
     private var iconSize: CGFloat { content.iconSize }
     private var showNames: Bool { content.showNames }
     /// On a side bar with names beside the icons, everything lines up on the left.
@@ -43,7 +55,7 @@ private struct TaskbarBar: View {
 
         outer {
             // A display that shows only its chosen apps can leave out the other buttons.
-            if content.showsButtons {
+            if content.showsApplicationsButton {
                 applicationsButton
                 separator
             }
@@ -63,8 +75,8 @@ private struct TaskbarBar: View {
                 trashButton
             }
         }
-        .padding(isHorizontal ? .horizontal : .vertical, TaskbarLayout.barEndPadding)
-        .padding(isHorizontal ? .vertical : .horizontal, TaskbarLayout.barMargin)
+        .padding(isHorizontal ? .horizontal : .vertical, metrics.endPadding)
+        .padding(isHorizontal ? .vertical : .horizontal, metrics.barPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: frameAlignment)
         .contentShape(Rectangle())
         // An app dragged in from Finder and dropped on the empty part of the bar is kept on the
@@ -133,9 +145,12 @@ private struct TaskbarBar: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Click to open the Applications folder. Right-click to add icons, move the taskbar, open the settings, or switch to the Apple Dock.")
+        .taskbarHelp(
+            "Click to open the Applications folder. Right-click to add icons, move the taskbar, open the settings, or switch to the Apple Dock.",
+            showsTooltip: showsTooltips
+        )
         .accessibilityLabel("Applications")
-        .taskbarMenu(edge: position) {
+        .taskbarMenu(edge: position, label: "Applications") {
             barMenu
         }
     }
@@ -161,16 +176,19 @@ private struct TaskbarBar: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(isFull
-            ? "The Trash has items in it. Click to open it. Right-click to empty it or eject a disk."
-            : "The Trash is empty. Click to open it. Right-click to eject a disk.")
+        .taskbarHelp(
+            isFull
+                ? "The Trash has items in it. Click to open it. Right-click to empty it or eject a disk."
+                : "The Trash is empty. Click to open it. Right-click to eject a disk.",
+            showsTooltip: showsTooltips
+        )
         .accessibilityLabel("Trash")
         .accessibilityValue(isFull ? "Has items" : "Empty")
         // Look again as the pointer arrives, so the Trash is right just before it is used.
         .onHover { isInside in
             if isInside { controller.trash.refresh() }
         }
-        .taskbarMenu(edge: position) {
+        .taskbarMenu(edge: position, label: "Trash") {
             trashMenu
         }
     }
@@ -207,7 +225,7 @@ private struct TaskbarBar: View {
     }
 
     private var appList: some View {
-        let spacing = TaskbarLayout.appSpacing
+        let spacing = metrics.iconSpacing
         let inner = isHorizontal
             ? AnyLayout(HStackLayout(spacing: spacing))
             : AnyLayout(VStackLayout(alignment: alignsLeading ? .leading : .center, spacing: spacing))
@@ -242,11 +260,21 @@ private struct TaskbarBar: View {
                 }
             }
         }
+        // Outside the Windows layout the apps take only the room they need, so the whole group
+        // can sit at the start, center, or end. The scroll view would otherwise take all the room.
+        .frame(
+            width: keepsWindowsLayout || !isHorizontal ? nil : appsFrameLength,
+            height: keepsWindowsLayout || isHorizontal ? nil : appsFrameLength
+        )
+    }
+
+    /// The length the apps take along the bar, with a point to spare for rounding.
+    private var appsFrameLength: CGFloat {
+        (content.appsLength + 1).rounded(.up)
     }
 
     @ViewBuilder
     private var background: some View {
-        let radius = isRounded ? TaskbarLayout.roundedCornerRadius : 0
         if settings.taskbarGlassBackground {
             TaskbarGlassBackground(cornerRadius: radius)
         } else {
@@ -255,11 +283,12 @@ private struct TaskbarBar: View {
         }
     }
 
-    /// Rounded bars get a thin outline. Square bars get a hairline on the side facing the screen.
+    /// Rounded and floating bars get a thin outline. Square bars on the screen edge get a hairline
+    /// on the side facing the screen.
     @ViewBuilder
     private var border: some View {
-        if isRounded {
-            RoundedRectangle(cornerRadius: TaskbarLayout.roundedCornerRadius, style: .continuous)
+        if isOutlined {
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
                 .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 1)
                 .allowsHitTesting(false)
         } else {
@@ -272,8 +301,18 @@ private struct TaskbarBar: View {
     }
 
     private var frameAlignment: Alignment {
-        if isHorizontal { return .leading }
-        return alignsLeading ? .topLeading : .top
+        if isHorizontal {
+            switch metrics.alignment {
+            case .start: return .leading
+            case .center: return .center
+            case .end: return .trailing
+            }
+        }
+        switch metrics.alignment {
+        case .start: return alignsLeading ? .topLeading : .top
+        case .center: return alignsLeading ? .leading : .center
+        case .end: return alignsLeading ? .bottomLeading : .bottom
+        }
     }
 
     private var innerEdge: Alignment {
@@ -356,16 +395,23 @@ private struct TaskbarAppCell: View {
                     controller: controller
                 )
             )
-            .help(app.name)
+            .taskbarHelp(app.name, showsTooltip: !controller.settings.taskbarHoverNames)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(app.name)
             .accessibilityAddTraits(.isButton)
             .accessibilityAction {
                 controller.activate(app)
             }
-            .taskbarMenu(edge: menuEdge) {
+            .taskbarMenu(edge: menuEdge, label: hoverName) {
                 menu
             }
+    }
+
+    /// The name that shows beside the taskbar on hover. Only on the taskbar itself, and only
+    /// when the name is not already drawn next to the icon.
+    private var hoverName: String? {
+        guard menuEdge != nil, !showName, controller.settings.taskbarHoverNames else { return nil }
+        return app.name
     }
 
     /// Mirrors the Dock's right-click menu.
@@ -428,6 +474,12 @@ private struct TaskbarAppCell: View {
         }
         if app.bundleURL != nil {
             items.append(.button("Show in Finder") { controller.showInFinder(app) })
+        }
+        // On the taskbar, the way to its settings is always one right-click away, even on a
+        // short bar without the Applications button.
+        if menuEdge != nil {
+            items.append(.divider)
+            items.append(.button("Taskbar & Dock Settings…") { controller.openSettings(.taskbar) })
         }
         if app.isRunning {
             items.append(.divider)
@@ -755,10 +807,10 @@ private struct HiddenAppsButton: View {
                 .allowsHitTesting(false)
         }
         .onDrop(of: [UTType.text], delegate: HideDropDelegate(controller: controller))
-        .help("Hidden apps. Click to show them. Drop an app here to hide it.")
+        .taskbarHelp("Hidden apps. Click to show them. Drop an app here to hide it.", showsTooltip: !controller.settings.taskbarHoverNames)
         .accessibilityLabel("Hidden apps")
         .accessibilityValue(running == 1 ? "1 running" : "\(running) running")
-        .taskbarMenu(edge: controller.settings.taskbarPosition) {
+        .taskbarMenu(edge: controller.settings.taskbarPosition, label: "Hidden Apps") {
             [
                 .button(controller.isHiddenAppsShown ? "Close Hidden Apps" : "Show Hidden Apps") {
                     controller.togglePopup(.hiddenApps, anchor: anchor.screenFrame)
@@ -837,10 +889,13 @@ private struct MoreAppsButton: View {
             ScreenAnchorReader(anchor: anchor)
                 .allowsHitTesting(false)
         }
-        .help(apps.count == 1 ? "1 more app. Click to show it." : "\(apps.count) more apps. Click to show them.")
+        .taskbarHelp(
+            apps.count == 1 ? "1 more app. Click to show it." : "\(apps.count) more apps. Click to show them.",
+            showsTooltip: !controller.settings.taskbarHoverNames
+        )
         .accessibilityLabel("More apps")
         .accessibilityValue(apps.count == 1 ? "1 app" : "\(apps.count) apps")
-        .taskbarMenu(edge: controller.settings.taskbarPosition) {
+        .taskbarMenu(edge: controller.settings.taskbarPosition, label: apps.count == 1 ? "1 More App" : "\(apps.count) More Apps") {
             [
                 .button(controller.shownPopup == popup ? "Close More Apps" : "Show More Apps") {
                     controller.togglePopup(popup, anchor: anchor.screenFrame)

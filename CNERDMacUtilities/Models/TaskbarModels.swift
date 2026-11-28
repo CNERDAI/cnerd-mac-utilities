@@ -142,6 +142,12 @@ struct TaskbarBarContent {
     var showsButtons = true
     /// True on a display that shows only its chosen apps. Dragging then reorders that display's own list.
     var isChosenApps = false
+    /// False when the Applications button is switched off, or the display leaves out its buttons.
+    var showsApplicationsButton = true
+    /// The length of the apps along the bar, with the lines between groups. See `TaskbarFitting.appsLength`.
+    var appsLength: CGFloat = 0
+    /// The length of everything on the bar, ends included. A bar that fits its icons is this long.
+    var length: CGFloat = 0
 }
 
 /// The pop-ups a taskbar can open.
@@ -340,7 +346,9 @@ enum TaskbarNameSize: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// The shape of the taskbar.
+/// The shape of the taskbar in version 1.5.0 and earlier. Since 1.6.0 the shape comes from the
+/// Edge Gap and Corner Radius sliders (`TaskbarMetrics`). This stays to read older settings and
+/// settings files, and is still written so an older version reads a close match.
 enum TaskbarCornerStyle: String, CaseIterable, Identifiable, Sendable {
     /// Runs edge to edge with square corners, like the Windows taskbar.
     case square
@@ -379,17 +387,23 @@ struct ScreenInsets: Equatable, Sendable {
 enum TaskbarLayout {
     static let iconNameSpacing: CGFloat = 6
     static let stackedSpacing: CGFloat = 2
-    /// Padding inside each app button, per side.
+    /// Padding inside each app button, per side. Stays fixed, so icons never touch and badges
+    /// stay readable even with Icon Spacing at zero.
     static let buttonPadding: CGFloat = 4
     static let besideHorizontalPadding: CGFloat = 8
-    /// Space between the buttons and the edges of the bar, per side.
-    static let barMargin: CGFloat = 5
-    /// Space before the first button and after the last one, along the bar.
-    static let barEndPadding: CGFloat = 10
+    /// Space between the buttons and the edges of the bar, per side, with the standard spacing.
+    /// Set with the Bar Padding slider since version 1.6.0 (`TaskbarMetrics.barPadding`).
+    static let barMargin: CGFloat = TaskbarMetrics.standard.barPadding
+    /// Space before the first button and after the last one, along the bar, with the standard
+    /// spacing. Set with the End Padding slider since version 1.6.0 (`TaskbarMetrics.endPadding`).
+    static let barEndPadding: CGFloat = TaskbarMetrics.standard.endPadding
     /// Space between the parts of the bar: Applications, the apps, More, Hidden Apps, Trash.
     static let partSpacing: CGFloat = 8
-    /// Space between two apps.
-    static let appSpacing: CGFloat = 4
+    /// Space between two apps with the standard spacing. Set with the Icon Spacing slider since
+    /// version 1.6.0 (`TaskbarMetrics.iconSpacing`).
+    static let appSpacing: CGFloat = TaskbarMetrics.standard.iconSpacing
+    /// A bar that fits its icons is this much longer than its content, so rounding never cuts off the last icon.
+    static let fitSlack: CGFloat = 2
     /// Thickness of the line between parts and between groups.
     static let separatorThickness: CGFloat = 1
 
@@ -471,8 +485,10 @@ enum TaskbarLayout {
         return dragEdge(for: point, in: screen, current: current)
     }
 
-    /// Gap between a rounded taskbar and the screen edge.
+    /// Gap between a rounded taskbar and the screen edge in version 1.5.0 and earlier, and the
+    /// most room a floating bar keeps between itself and the windows beside it.
     static let floatingMargin: CGFloat = 6
+    /// Corner radius of a rounded taskbar in version 1.5.0 and earlier, and of the pop-ups.
     static let roundedCornerRadius: CGFloat = 14
 
     /// Width given to a name that sits beside its icon. Scales with the text size.
@@ -496,33 +512,93 @@ enum TaskbarLayout {
         iconSize: CGFloat,
         showNames: Bool,
         namePosition: TaskbarNamePosition,
-        nameSize: CGFloat = 12
+        nameSize: CGFloat = 12,
+        metrics: TaskbarMetrics = .standard
     ) -> CGFloat {
-        let margins = 2 * (buttonPadding + barMargin)
+        let margins = 2 * (buttonPadding + metrics.barPadding)
         if position.isHorizontal {
             let stacked = showNames && !namePosition.isBeside
             return iconSize + (stacked ? stackedNameHeight(nameSize: nameSize) + stackedSpacing : 0) + margins
         }
         guard showNames else { return iconSize + margins }
         if namePosition.isBeside {
-            return iconSize + iconNameSpacing + besideNameWidth(nameSize: nameSize) + 2 * (besideHorizontalPadding + barMargin)
+            return iconSize + iconNameSpacing + besideNameWidth(nameSize: nameSize) + 2 * (besideHorizontalPadding + metrics.barPadding)
         }
         return stackedCellWidth(iconSize: iconSize, nameSize: nameSize) + margins
     }
 
     /// The bar's frame inside a display's usable area, in AppKit coordinates (y grows upward).
     /// A floating bar is pulled in from the screen edges by `floatingMargin` on every side.
+    /// This is the version 1.5.0 shape. See `frame(in:position:thickness:metrics:length:)`.
     static func frame(in usable: CGRect, position: TaskbarPosition, thickness: CGFloat, floating: Bool = false) -> CGRect {
-        let margin = floating ? floatingMargin : 0
-        let band = thickness + 2 * margin
-        let strip: CGRect
+        frame(in: usable, position: position, thickness: thickness, metrics: floating ? .legacyRounded : .standard)
+    }
+
+    /// The bar's frame inside a display's usable area, in AppKit coordinates (y grows upward).
+    ///
+    /// The bar sits `edgeGap` off the screen edge and `edgeGap` in from both ends of the edge.
+    /// Without `length` it runs the whole way (the room the bar has). With `length`, it is that
+    /// long, never longer than the room, and sits at the start, center, or end of the edge.
+    static func frame(
+        in usable: CGRect, position: TaskbarPosition, thickness: CGFloat, metrics: TaskbarMetrics, length: CGFloat? = nil
+    ) -> CGRect {
+        let gap = metrics.edgeGap
+        var room: CGRect
         switch position {
-        case .bottom: strip = CGRect(x: usable.minX, y: usable.minY, width: usable.width, height: band)
-        case .top: strip = CGRect(x: usable.minX, y: usable.maxY - band, width: usable.width, height: band)
-        case .left: strip = CGRect(x: usable.minX, y: usable.minY, width: band, height: usable.height)
-        case .right: strip = CGRect(x: usable.maxX - band, y: usable.minY, width: band, height: usable.height)
+        case .bottom:
+            room = CGRect(x: usable.minX + gap, y: usable.minY + gap, width: usable.width - 2 * gap, height: thickness)
+        case .top:
+            room = CGRect(x: usable.minX + gap, y: usable.maxY - gap - thickness, width: usable.width - 2 * gap, height: thickness)
+        case .left:
+            room = CGRect(x: usable.minX + gap, y: usable.minY + gap, width: thickness, height: usable.height - 2 * gap)
+        case .right:
+            room = CGRect(x: usable.maxX - gap - thickness, y: usable.minY + gap, width: thickness, height: usable.height - 2 * gap)
         }
-        return strip.insetBy(dx: margin, dy: margin)
+        room.size.width = max(room.width, 0)
+        room.size.height = max(room.height, 0)
+        guard let length else { return room }
+
+        let roomLength = position.isHorizontal ? room.width : room.height
+        let barLength = max(min(length.rounded(.up), roomLength), 0)
+        let spare = roomLength - barLength
+        // How far the bar starts from the left, or from the top on a side bar.
+        let lead: CGFloat = switch metrics.alignment {
+        case .start: 0
+        case .center: (spare / 2).rounded(.down)
+        case .end: spare
+        }
+        if position.isHorizontal {
+            return CGRect(x: room.minX + lead, y: room.minY, width: barLength, height: room.height)
+        }
+        // AppKit's y grows upward, so the top of a side bar is its maxY.
+        return CGRect(x: room.minX, y: room.maxY - lead - barLength, width: room.width, height: barLength)
+    }
+
+    /// The length of the room a bar has along its edge: the whole edge, less the gap at both ends.
+    static func roomLength(in usable: CGRect, position: TaskbarPosition, metrics: TaskbarMetrics) -> CGFloat {
+        max((position.isHorizontal ? usable.width : usable.height) - 2 * metrics.edgeGap, 0)
+    }
+
+    // MARK: App names on hover
+
+    /// Space between the taskbar and the name that shows on hover.
+    static let hoverLabelGap: CGFloat = 8
+
+    /// Where the name that shows on hover goes, in AppKit coordinates: beside the bar on the side
+    /// facing the screen, centered on the icon, and never off the screen.
+    static func hoverLabelFrame(size: CGSize, anchor: CGRect, bar: CGRect, screen: CGRect, position: TaskbarPosition) -> CGRect {
+        let gap = hoverLabelGap
+        var origin: CGPoint
+        switch position {
+        case .bottom: origin = CGPoint(x: anchor.midX - size.width / 2, y: bar.maxY + gap)
+        case .top: origin = CGPoint(x: anchor.midX - size.width / 2, y: bar.minY - gap - size.height)
+        case .left: origin = CGPoint(x: bar.maxX + gap, y: anchor.midY - size.height / 2)
+        case .right: origin = CGPoint(x: bar.minX - gap - size.width, y: anchor.midY - size.height / 2)
+        }
+        let margin: CGFloat = 4
+        origin.x = max(min(origin.x, screen.maxX - size.width - margin), screen.minX + margin)
+        origin.y = max(min(origin.y, screen.maxY - size.height - margin), screen.minY + margin)
+        return CGRect(origin: CGPoint(x: origin.x.rounded(), y: origin.y.rounded()), size: size)
     }
 
     // MARK: Hidden Apps pop-up
@@ -615,7 +691,14 @@ enum TaskbarLayout {
 
     /// Space other windows should leave free for the bar.
     static func insets(position: TaskbarPosition, thickness: CGFloat, floating: Bool = false) -> ScreenInsets {
-        let band = thickness + (floating ? 2 * floatingMargin : 0)
+        insets(position: position, thickness: thickness, metrics: floating ? .legacyRounded : .standard)
+    }
+
+    /// Space other windows should leave free for the bar: the whole strip along its edge, like the
+    /// Dock, whether or not the bar runs the full length. A floating bar also keeps a little room
+    /// between itself and the windows (`TaskbarMetrics.windowGap`).
+    static func insets(position: TaskbarPosition, thickness: CGFloat, metrics: TaskbarMetrics) -> ScreenInsets {
+        let band = thickness + metrics.edgeGap + metrics.windowGap
         switch position {
         case .bottom: return ScreenInsets(bottom: band)
         case .top: return ScreenInsets(top: band)
@@ -650,8 +733,11 @@ struct TaskbarFitRequest: Sendable {
     var nameWidths: [CGFloat] = []
     var showsHiddenButton = false
     var showsTrash = false
-    /// Off on a display that shows only its chosen apps, without the other buttons.
+    /// Off on a display that shows only its chosen apps, without the other buttons, and when the
+    /// Applications button is switched off.
     var showsApplicationsButton = true
+    /// The spacing set with the sliders.
+    var metrics: TaskbarMetrics = .standard
 }
 
 /// Pure rules for a taskbar with more apps than it has room for.
@@ -713,7 +799,7 @@ enum TaskbarFitting {
     ) -> CGFloat {
         let button = iconSize + 2 * TaskbarLayout.buttonPadding
         let line = 2 * TaskbarLayout.partSpacing + TaskbarLayout.separatorThickness
-        var total = 2 * TaskbarLayout.barEndPadding
+        var total = 2 * request.metrics.endPadding
         if request.showsApplicationsButton { total += button + line }
         total += appsLength(request, iconSize: iconSize, showNames: showNames, visibleCount: visibleCount)
         if showsMore {
@@ -744,7 +830,7 @@ enum TaskbarFitting {
         }
         guard index > 0 else { return 0 }
         let gaps = index + sections - 2
-        return total + CGFloat(sections - 1) * TaskbarLayout.separatorThickness + CGFloat(gaps) * TaskbarLayout.appSpacing
+        return total + CGFloat(sections - 1) * TaskbarLayout.separatorThickness + CGFloat(gaps) * request.metrics.iconSpacing
     }
 
     /// The length of one app along the bar.

@@ -29,7 +29,16 @@ final class TaskbarPanel: NSPanel {
                 .environment(iconFrames)
         ))
         self.hostingView = hostingView
-        contentView = hostingView.inContainer()
+        let container = hostingView.inContainer()
+        contentView = container
+        // Follows the pointer even while another app is in front, for the names on hover.
+        // SwiftUI's own hover only reports while this app is active, which it rarely is.
+        container.addTrackingArea(NSTrackingArea(
+            rect: .zero,
+            options: [.activeAlways, .mouseMoved, .mouseEnteredAndExited, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        ))
     }
 
     /// The view that draws this window's SwiftUI content. It sits inside the content view.
@@ -57,6 +66,14 @@ final class TaskbarPanel: NSPanel {
     /// Set by the taskbar controller. A pop-up has none, so it cannot be dragged.
     var onBarDrag: (@MainActor (BarDragPhase) -> Void)?
 
+    /// Called as the pointer moves over this taskbar, with the name of what is under it and that
+    /// part's frame in screen coordinates. Both are nil when there is nothing to name.
+    var onHover: (@MainActor (String?, NSRect?) -> Void)?
+    /// The part of the bar the last name was for. After a click the name stays away until the
+    /// pointer reaches another part, like the Dock.
+    private var hoverFrame: CGRect?
+    private var isHoverQuiet = false
+
     /// Where the button went down on the empty part of the bar, in screen coordinates.
     private var barDragStart: NSPoint?
     /// True once the pointer has moved far enough to count as a drag.
@@ -65,6 +82,11 @@ final class TaskbarPanel: NSPanel {
     /// Right-clicks (and Control-clicks) open the taskbar's own menus. A press on the empty part
     /// of a taskbar starts a drag to another edge. Everything else goes on to SwiftUI as usual.
     override func sendEvent(_ event: NSEvent) {
+        if [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type) {
+            // A press puts the name away until the pointer moves on to something else.
+            isHoverQuiet = true
+            onHover?(nil, nil)
+        }
         let isMenuClick = event.type == .rightMouseDown
             || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
         if isMenuClick {
@@ -113,6 +135,47 @@ final class TaskbarPanel: NSPanel {
         default:
             return false
         }
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        updateHover(at: event.locationInWindow)
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        updateHover(at: event.locationInWindow)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        hoverFrame = nil
+        isHoverQuiet = false
+        onHover?(nil, nil)
+    }
+
+    /// Names the smallest part of the bar under the pointer, if it has a name.
+    private func updateHover(at point: NSPoint) {
+        guard onHover != nil, let root = contentView else { return }
+        guard barDragStart == nil, NSEvent.pressedMouseButtons == 0 else {
+            onHover?(nil, nil)
+            return
+        }
+        let fromTop = CGPoint(x: point.x, y: root.bounds.height - point.y)
+        let region = menuRegistry.regions(at: fromTop).first
+        if region?.frame != hoverFrame {
+            hoverFrame = region?.frame
+            isHoverQuiet = false
+        }
+        guard !isHoverQuiet, let region, let label = region.label, !label.isEmpty else {
+            onHover?(nil, nil)
+            return
+        }
+        // The region is measured from the top left of this window. Screen y grows upward.
+        let anchor = NSRect(
+            x: frame.minX + region.frame.minX,
+            y: frame.maxY - region.frame.maxY,
+            width: region.frame.width,
+            height: region.frame.height
+        )
+        onHover?(label, anchor)
     }
 
     /// Stops a drag of the bar without moving the taskbar.
@@ -193,6 +256,106 @@ final class TaskbarDragPreview: NSPanel {
         }
         if self.frame != frame { setFrame(frame, display: true) }
         if !isVisible { orderFrontRegardless() }
+    }
+}
+
+/// The small window that shows an app's name beside the taskbar while the pointer is on its icon,
+/// the way the Dock does. It never takes a click and draws with AppKit only, so it has no SwiftUI
+/// sizing to get in the way (see `TaskbarHostingView`).
+final class TaskbarLabelPanel: NSPanel {
+    private let bubble = TaskbarLabelBubble()
+
+    init() {
+        super.init(
+            contentRect: .zero,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        isFloatingPanel = true
+        // Above the taskbars and the bouncing icons.
+        level = NSWindow.Level(rawValue: NSWindow.Level.floating.rawValue + 2)
+        collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .transient]
+        hidesOnDeactivate = false
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = true
+        ignoresMouseEvents = true
+        isReleasedWhenClosed = false
+        animationBehavior = .none
+        contentView = bubble
+    }
+
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+
+    /// Shows a name. `place` gets the size the name needs and returns the frame to show it at.
+    func show(_ text: String, place: (CGSize) -> CGRect) {
+        bubble.text = text
+        let frame = place(bubble.fittingSize)
+        if self.frame != frame { setFrame(frame, display: true) }
+        if !isVisible { orderFrontRegardless() }
+    }
+}
+
+/// The rounded box with the name inside. Its colors follow light and dark mode.
+private final class TaskbarLabelBubble: NSView {
+    private let field = NSTextField(labelWithString: "")
+    private static let padding = NSSize(width: 10, height: 4)
+
+    var text: String {
+        get { field.stringValue }
+        set {
+            field.stringValue = newValue
+            needsLayout = true
+        }
+    }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        field.font = .systemFont(ofSize: 13)
+        field.textColor = .labelColor
+        field.lineBreakMode = .byTruncatingTail
+        field.maximumNumberOfLines = 1
+        field.translatesAutoresizingMaskIntoConstraints = true
+        addSubview(field)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("Not used")
+    }
+
+    override var wantsUpdateLayer: Bool { true }
+
+    override func updateLayer() {
+        guard let layer else { return }
+        layer.cornerRadius = 7
+        layer.cornerCurve = .continuous
+        layer.borderWidth = 1
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            layer.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(0.96).cgColor
+            layer.borderColor = NSColor.separatorColor.cgColor
+        }
+    }
+
+    override var fittingSize: NSSize {
+        let text = field.fittingSize
+        // Long names are cut off, so a name never runs across the whole screen.
+        let width = min(text.width, 360)
+        return NSSize(width: ceil(width + 2 * Self.padding.width), height: ceil(text.height + 2 * Self.padding.height))
+    }
+
+    override func layout() {
+        super.layout()
+        let text = field.fittingSize
+        field.frame = NSRect(
+            x: Self.padding.width,
+            y: ((bounds.height - text.height) / 2).rounded(),
+            width: bounds.width - 2 * Self.padding.width,
+            height: text.height
+        )
     }
 }
 

@@ -34,7 +34,21 @@ struct SettingsSnapshot: Codable, Equatable, Sendable {
     var taskbarIconPoints: Double?
     var taskbarNamePosition: String?
     var taskbarGlassBackground: Bool?
+    /// The version 1.5.0 shape, "square" or "rounded". Still written, so an older version can
+    /// read a file from a newer one. A newer version reads the sliders below instead.
     var taskbarCornerStyle: String?
+    // Added in version 1.6.0. None of the names or values mention the Dock (see `namedApps`
+    // and the test that keeps a settings file from ever touching another Mac's Dock).
+    var taskbarStyle: String?
+    var taskbarLengthMode: String?
+    var taskbarAlignment: String?
+    var taskbarIconSpacing: Double?
+    var taskbarBarPadding: Double?
+    var taskbarEndPadding: Double?
+    var taskbarEdgeGap: Double?
+    var taskbarCornerRadius: Double?
+    var taskbarShowApplicationsButton: Bool?
+    var taskbarHoverNames: Bool?
     var taskbarNameSize: String?
     var taskbarShowTrash: Bool?
     var taskbarBounceIcons: Bool?

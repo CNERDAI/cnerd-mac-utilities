@@ -95,6 +95,9 @@ final class TaskbarMenuRegistry {
         /// True for the bar itself, the region behind every button and app. A point that is on
         /// the bar and on nothing smaller is on the empty part of the bar.
         var isBar = false
+        /// The name that shows beside the bar while the pointer is here. Nil for none, for
+        /// example when the name is already drawn on the bar.
+        var label: String?
         var items: @MainActor () -> [TaskbarMenuItem]
     }
 
@@ -104,19 +107,19 @@ final class TaskbarMenuRegistry {
     @ObservationIgnored private var regions: [UUID: Region] = [:]
 
     func set(
-        _ id: UUID, frame: CGRect, edge: TaskbarPosition?, isBar: Bool = false,
+        _ id: UUID, frame: CGRect, edge: TaskbarPosition?, isBar: Bool = false, label: String? = nil,
         items: @escaping @MainActor () -> [TaskbarMenuItem]
     ) {
-        regions[id] = Region(frame: frame, edge: edge, isBar: isBar, items: items)
+        regions[id] = Region(frame: frame, edge: edge, isBar: isBar, label: label, items: items)
     }
 
     /// Keeps the menu of a region current when its view is drawn again without moving.
     func refresh(
-        _ id: UUID, edge: TaskbarPosition?, isBar: Bool = false,
+        _ id: UUID, edge: TaskbarPosition?, isBar: Bool = false, label: String? = nil,
         items: @escaping @MainActor () -> [TaskbarMenuItem]
     ) {
         guard let frame = regions[id]?.frame else { return }
-        regions[id] = Region(frame: frame, edge: edge, isBar: isBar, items: items)
+        regions[id] = Region(frame: frame, edge: edge, isBar: isBar, label: label, items: items)
     }
 
     func remove(_ id: UUID) {
@@ -141,6 +144,7 @@ final class TaskbarMenuRegistry {
 private struct TaskbarMenuModifier: ViewModifier {
     let edge: TaskbarPosition?
     let isBar: Bool
+    let label: String?
     let items: @MainActor () -> [TaskbarMenuItem]
 
     @Environment(TaskbarMenuRegistry.self) private var registry: TaskbarMenuRegistry?
@@ -151,11 +155,11 @@ private struct TaskbarMenuModifier: ViewModifier {
             GeometryReader { proxy in
                 let frame = proxy.frame(in: .named(TaskbarMenuRegistry.space))
                 // The view may be drawn again with new values and the same frame.
-                let _ = registry?.refresh(id, edge: edge, isBar: isBar, items: items)
+                let _ = registry?.refresh(id, edge: edge, isBar: isBar, label: label, items: items)
                 Color.clear
-                    .onAppear { registry?.set(id, frame: frame, edge: edge, isBar: isBar, items: items) }
+                    .onAppear { registry?.set(id, frame: frame, edge: edge, isBar: isBar, label: label, items: items) }
                     .onChange(of: frame) { _, newFrame in
-                        registry?.set(id, frame: newFrame, edge: edge, isBar: isBar, items: items)
+                        registry?.set(id, frame: newFrame, edge: edge, isBar: isBar, label: label, items: items)
                     }
                     .onDisappear { registry?.remove(id) }
             }
@@ -166,11 +170,19 @@ private struct TaskbarMenuModifier: ViewModifier {
 extension View {
     /// Gives this part of a taskbar a right-click menu. Put it last, so it covers the whole view.
     /// The items are worked out when the menu opens. `isBar` marks the bar itself, whose empty
-    /// part can also be dragged to another edge of the screen.
+    /// part can also be dragged to another edge of the screen. `label` is the name that shows
+    /// beside the bar while the pointer is on this part.
     func taskbarMenu(
-        edge: TaskbarPosition?, isBar: Bool = false, items: @escaping @MainActor () -> [TaskbarMenuItem]
+        edge: TaskbarPosition?, isBar: Bool = false, label: String? = nil,
+        items: @escaping @MainActor () -> [TaskbarMenuItem]
     ) -> some View {
-        modifier(TaskbarMenuModifier(edge: edge, isBar: isBar, items: items))
+        modifier(TaskbarMenuModifier(edge: edge, isBar: isBar, label: label, items: items))
+    }
+
+    /// The system tooltip, only while the taskbar's own names on hover are off, so two labels
+    /// never show at once.
+    func taskbarHelp(_ text: String, showsTooltip: Bool) -> some View {
+        help(showsTooltip ? text : "")
     }
 }
 
