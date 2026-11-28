@@ -3,6 +3,27 @@
 Every release is listed here, newest first. The version comes from `Config/Version.xcconfig`
 and is changed with `./version.sh`. See "Versions and releases" in the README.
 
+## 1.6.0 (2026-11-28)
+
+### New
+
+- **Look and Spacing.** A new section in Taskbar & Dock with five sliders: Icon Spacing, Bar Padding, End Padding, Edge Gap, and Corner Radius. The taskbar follows each slider as you drag it. Reset Spacing puts the Windows numbers back.
+- **Two ready-made looks.** Windows Taskbar runs edge to edge, the way the taskbar always has. Apple Dock is short, centered, rounded, and floats a few points off the edge, with names on hover and no Applications button. Moving a slider makes the look Custom.
+- **Fit to Icons.** The bar can be only as long as what is on it, and it grows and shrinks as apps open and quit, like the Dock. Full Width is still there.
+- **Alignment.** Left, center, or right (top, center, or bottom on a side bar). With Full Width, Center puts the buttons and apps together in the middle.
+- **Turn off the Applications button.** A switch under Apps on the Taskbar. Every app's right-click menu now ends with Taskbar & Dock Settings, so the settings stay one right-click away.
+- **App names on hover.** Point at an icon and its name shows beside the taskbar, like the Dock. It works while another app is in front. A switch turns it off.
+- **Icons bounce when an app needs you.** When an app bounces in the Dock to ask for you, such as a finished download or a question in the background, its taskbar icon bounces for as long as the Dock's does, and stops when you go to the app.
+
+### Notes
+
+- Nothing changes on update. A taskbar set to Square Edges keeps the Windows look, and one set to Rounded Edges keeps its 6 point gap and 14 point corners, now as slider values. The Edges picker is gone.
+- The new settings travel in a settings file. A file from 1.5.0 still imports, and a file from 1.6.0 still opens in 1.5.0 with the closest shape.
+- Bouncing along with the Dock needs the Accessibility permission, like the badges. The Dock does not announce a bounce, so the taskbar asks the Dock where its running apps' icons are about twice a second while a taskbar shows. That took the app's idle use from 0.1% to 0.3% of one core on the test Mac. Turn off Bounce Icons to stop it.
+- With Fit to Icons, a taskbar never changes size while an app is being dragged across it. It takes its new length once the mouse button is up.
+- Windows keep clear of the whole edge the taskbar is on, even when the bar is short, the way they keep clear of the Dock.
+- The Apple Dock look is close to the real Dock, not identical: the Dock draws its own glass, and the taskbar has no hover magnification.
+
 ## 1.5.0 (2026-11-28)
 
 ### New

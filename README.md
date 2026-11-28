@@ -15,7 +15,7 @@ If it saves you time, you can [support development with a donation](https://cner
 
 ## The quick 10
 
-1. **A Windows-style taskbar on every display.** Bottom, top, left, or right.
+1. **A Windows-style taskbar on every display.** Bottom, top, left, or right. Or one click for the Apple Dock look, with spacing sliders for everything in between.
 2. **Each screen can show its own apps.** By where the window is, or only the apps you choose.
 3. **Maximize that restores.** Fills the screen without Full Screen. Do it again to go back.
 4. **Snap with the keyboard.** Left half, right half, or center, from any app.
@@ -50,7 +50,11 @@ Every module has its own on and off switch. When a module is off it does nothing
 - **A Windows-style taskbar** on all displays, on the main display only, or on the other displays only.
 - **Any edge.** Bottom, top, left, or right. This is separate from the Dock's position.
 - **Drag it to another edge.** Press and hold an empty part of the taskbar and drag toward the left, right, top, or bottom of the screen. An outline shows where it will land. Let go to move it.
-- **Look.** Square edges that run edge to edge like Windows, or rounded edges that float like the Dock. Glass or solid background.
+- **Two looks, one click each.** Windows Taskbar runs edge to edge. Apple Dock is short, centered, rounded, and floats off the edge, with names on hover. Glass or solid background.
+- **Spacing sliders.** Icon Spacing, Bar Padding, End Padding, Edge Gap, and Corner Radius. The taskbar follows as you drag. Moving a slider makes the look Custom, and Reset Spacing puts the Windows numbers back.
+- **Bar Length.** Full Width, or Fit to Icons, which grows and shrinks as apps open and quit, like the Dock.
+- **Alignment.** Left, center, or right on a top or bottom bar, and top, center, or bottom on a side bar. With Full Width, Center puts the buttons and apps together in the middle.
+- **App names on hover.** Point at an icon and its name shows beside the taskbar, the way the Dock does it. It works while another app is in front.
 - **Icon size.** A slider from 16 to 72 points. The taskbar follows as you drag.
 - **App names.** On or off, in four sizes, placed right of, left of, above, or below the icon.
 - **Running apps.** The taskbar shows the apps that are open, marks the app in front, and updates as apps open and quit.
@@ -62,7 +66,7 @@ Every module has its own on and off switch. When a module is off it does nothing
 - **Add Icons.** Pick apps in a file chooser and they stay on the taskbar.
 - **Add from Apple Dock.** Lists the apps kept in the Apple Dock that the taskbar does not have yet. Add one, or all of them at once.
 - **Drop apps from Finder.** Drag an app from the Applications folder, or from any Finder window, onto the taskbar. Drop it between two apps to put it there.
-- **Applications button.** A click opens the Applications folder.
+- **Applications button.** A click opens the Applications folder. It can be turned off for a shorter bar. Every app's right-click menu then still has Taskbar & Dock Settings.
 - **Trash.** Shows a full Trash when something is in it and an empty one when nothing is, like the Dock. A click opens the Trash. A right-click gives Open, Empty Trash (it asks first), and Eject for each disk or all of them. The Trash can be turned off.
 - **Keep Windows Clear of the Taskbar.** Maximize and snap stop at the taskbar's edge.
 - **Follows the Dock.** When the Dock is hidden, the taskbar slides into the Dock's space. The taskbar steps aside for apps in Full Screen.
@@ -93,8 +97,9 @@ Every module has its own on and off switch. When a module is off it does nothing
 
 - **Bounce while opening.** An app's icon bounces until the app has opened, like in the Dock.
 - **Bounce for something new.** When an app's badge appears or goes up, its icon bounces three times. The app in front does not bounce.
+- **Bounce when an app needs you.** When an app bounces in the Dock to ask for you, such as a finished download or a question in the background, its taskbar icon bounces for as long as the Dock's does.
 - **Badges.** The red badge the Dock shows on an app, such as the number of unread messages, shows on the taskbar too.
-- **Two switches.** Bounce Icons and Show Badges, both on at first. Badges need the Accessibility permission.
+- **Two switches.** Bounce Icons and Show Badges, both on at first. Badges, and bouncing along with the Dock, need the Accessibility permission.
 
 **Right-click an app**
 
@@ -104,6 +109,7 @@ Every module has its own on and off switch. When a module is off it does nothing
 - Move to Group
 - Show on Display and Remove from This Display
 - Show in Finder
+- Taskbar & Dock Settings
 - On Finder: your Quick Folders, Add Folder, and Edit Quick Folders
 
 **The Apple Dock**
