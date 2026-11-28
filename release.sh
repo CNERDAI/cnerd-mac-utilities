@@ -59,15 +59,38 @@ ditto "$APP" "$STAGE/$APP_NAME.app"
 ln -sfn /Applications "$STAGE/Applications"
 # hdiutil mounts the new image to fill it and then unmounts it. Another program on the Mac can
 # refuse that unmount, and hdiutil then stops with "Resource busy". Xcode's device service did
-# that on 2026-11-28. The second way builds the same image without mounting anything.
+# that on 2026-11-28. The second way does the same steps by hand and unmounts with force once
+# everything is written. (hdiutil makehybrid needs no mount, but it turned the app's
+# com.apple.provenance marks into Finder information, which fails codesign --strict.)
 if ! hdiutil create -volname "$APP_NAME" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >> "$LOG" 2>&1; then
-  say "hdiutil could not unmount its work image. Building the installer without mounting."
+  say "hdiutil could not unmount its work image. Building the installer by hand."
   RAW="$OUT/dmg-raw.dmg"
-  rm -f "$RAW" "$DMG"
-  hdiutil makehybrid -hfs -hfs-volume-name "$APP_NAME" -o "$RAW" "$STAGE" >> "$LOG" 2>&1
-  hdiutil convert "$RAW" -format UDZO -o "$DMG" >> "$LOG" 2>&1
-  rm -f "$RAW"
+  MNT="$OUT/dmg-mount"
+  rm -rf "$RAW" "$DMG" "$MNT"
+  mkdir -p "$MNT"
+  SIZE_MB=$(( $(du -sm "$STAGE" | cut -f1) + 20 ))
+  hdiutil create -size "${SIZE_MB}m" -fs HFS+ -volname "$APP_NAME" -type UDIF -ov "$RAW" >> "$LOG" 2>&1
+  ATTACHED="$(hdiutil attach -nobrowse -noautoopen -mountpoint "$MNT" "$RAW")"
+  [[ "$ATTACHED" =~ (/dev/disk[0-9]+) ]] || { say "COULD NOT MOUNT THE WORK IMAGE"; exit 1; }
+  DEVICE="${BASH_REMATCH[1]}"
+  ditto "$STAGE" "$MNT"
+  sync
+  hdiutil detach -force "$DEVICE" >> "$LOG" 2>&1
+  hdiutil convert "$RAW" -format UDZO -ov -o "$DMG" >> "$LOG" 2>&1
+  rm -rf "$RAW" "$MNT"
 fi
+# The app inside the image must still pass a strict signature check.
+CHECK="$OUT/dmg-check"
+rm -rf "$CHECK"
+mkdir -p "$CHECK"
+ATTACHED="$(hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$CHECK" "$DMG")"
+[[ "$ATTACHED" =~ (/dev/disk[0-9]+) ]] || { say "COULD NOT MOUNT THE INSTALLER TO CHECK IT"; exit 1; }
+DEVICE="${BASH_REMATCH[1]}"
+IMAGE_OK=yes
+codesign --verify --deep --strict "$CHECK/$APP_NAME.app" >> "$LOG" 2>&1 || IMAGE_OK=no
+hdiutil detach -force "$DEVICE" >> "$LOG" 2>&1 || true
+rm -rf "$CHECK"
+[ "$IMAGE_OK" = yes ] || { say "THE APP INSIDE THE INSTALLER FAILED ITS SIGNATURE CHECK"; exit 1; }
 codesign --sign "$SIGN_IDENTITY" --timestamp "$DMG" >> "$LOG" 2>&1
 say "Installer: $DMG ($(du -h "$DMG" | cut -f1 | tr -d ' '))"
 
