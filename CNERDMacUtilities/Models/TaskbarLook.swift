@@ -109,11 +109,12 @@ struct TaskbarMetrics: Equatable, Sendable {
 
     /// The Apple Dock look for icons of a given size.
     ///
-    /// Tuned against the macOS 27 Dock: icons close together, a thin rim around them, a few points
-    /// off the screen edge, and corners about a third of the bar's height.
+    /// Tuned against screenshots of the macOS 27.2 Dock beside it, at the same icon size: icons
+    /// close together, a thin rim around them, a few points off the screen edge, and corners
+    /// about a third of the bar's height. The buttons keep their own padding, so icons never touch.
     static func apple(iconSize: CGFloat) -> TaskbarMetrics {
         var metrics = TaskbarMetrics(
-            iconSpacing: 0, barPadding: 4, endPadding: 6, edgeGap: 4, cornerRadius: 0,
+            iconSpacing: 0, barPadding: 2, endPadding: 4, edgeGap: 4, cornerRadius: 0,
             lengthMode: .fit, alignment: .center
         )
         let thickness = iconSize + 2 * (TaskbarLayout.buttonPadding + metrics.barPadding)
@@ -122,5 +123,5 @@ struct TaskbarMetrics: Equatable, Sendable {
     }
 
     /// The Apple Dock's corner radius as a share of its height.
-    static let appleCornerShare: CGFloat = 0.32
+    static let appleCornerShare: CGFloat = 0.34
 }

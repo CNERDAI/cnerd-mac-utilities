@@ -1633,9 +1633,9 @@ final class TaskbarController: UtilityModule {
     /// Starts or stops looking for apps that bounce in the Dock, to match the settings.
     ///
     /// An app that needs you, such as Messages with a new message or an installer that finished,
-    /// bounces its Dock icon. Only the Dock's icon moves, so the Dock is asked where its icons
-    /// are a few times a second. One look takes under a millisecond (measured on macOS 27.2.1
-    /// with 36 Dock icons), and it only runs while a taskbar shows with Bounce Icons on.
+    /// bounces its Dock icon. Only the Dock's icon moves, so the Dock is asked where the icons
+    /// of running apps are about twice a second. One look takes under a millisecond (measured on
+    /// macOS 27.2.1 with 36 Dock icons), and it only runs while a taskbar shows with Bounce Icons on.
     private func updateDockBounceWatching() {
         let isWanted = settings.taskbarEnabled && settings.taskbarBounceIcons && !panels.isEmpty
             && !AppInfo.isRunningTests && AXIsProcessTrusted()
@@ -1647,7 +1647,9 @@ final class TaskbarController: UtilityModule {
             return
         }
         guard dockBounceTimer == nil else { return }
-        let timer = Timer(timeInterval: 0.3, repeats: true) { [weak self] _ in
+        // The Dock keeps an icon in the air for most of a second, so a look about twice a second
+        // never misses a bounce.
+        let timer = Timer(timeInterval: 0.45, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.readDockBounces() }
         }
         timer.tolerance = 0.1

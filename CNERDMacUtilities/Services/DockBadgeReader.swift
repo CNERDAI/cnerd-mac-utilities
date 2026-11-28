@@ -22,7 +22,7 @@ final class DockBadgeReader {
     private var bundleIDs: [URL: String] = [:]
     /// The Dock's app icons from the last full look, with their bundle identifiers. Looking for
     /// bouncing icons only reads where these are, which is much quicker than a full look.
-    private var appItems: [(element: AXUIElement, id: String)] = []
+    private var appItems: [(element: AXUIElement, id: String, isRunning: Bool)] = []
     /// When the Dock's icons were last listed. The list is renewed every few seconds.
     private var appItemsListedAt: Date?
     private static let appItemsMaxAge: TimeInterval = 2
@@ -38,8 +38,8 @@ final class DockBadgeReader {
         guard let lists = children(of: app) else { return nil }
 
         var result: [String: String] = [:]
-        var items: [(element: AXUIElement, id: String)] = []
-        let names = [kAXSubroleAttribute as String, Self.badgeAttribute, Self.urlAttribute]
+        var items: [(element: AXUIElement, id: String, isRunning: Bool)] = []
+        let names = [kAXSubroleAttribute as String, Self.badgeAttribute, Self.urlAttribute, Self.runningAttribute]
         for list in lists {
             for item in children(of: list) ?? [] {
                 guard let values = attributes(item, names), values.count == names.count,
@@ -47,7 +47,7 @@ final class DockBadgeReader {
                       let url = (values[2] as? NSURL) as URL?,
                       let id = bundleID(for: url)
                 else { continue }
-                items.append((item, id))
+                items.append((item, id, (values[3] as? NSNumber)?.boolValue ?? false))
                 if let label = DockBadges.label(values[1] as? String) { result[id] = label }
             }
         }
@@ -64,13 +64,16 @@ final class DockBadgeReader {
         if appItemsListedAt.map({ Date().timeIntervalSince($0) > Self.appItemsMaxAge }) ?? true {
             guard badges() != nil else { return nil }
         }
-        let names = [kAXPositionAttribute as String, kAXSizeAttribute as String, Self.runningAttribute]
+        // Only a running app can bounce, so only those icons are read: about half the Dock.
+        // The others are only needed when too few apps run to compare with.
+        let running = appItems.filter(\.isRunning)
+        let read = running.count >= 2 ? running : appItems
+        let names = [kAXPositionAttribute as String, kAXSizeAttribute as String]
         var items: [DockBounces.Item] = []
-        for (element, id) in appItems {
+        for (element, id, isRunning) in read {
             guard let values = attributes(element, names), values.count == names.count,
                   let position = Self.point(values[0]), let size = Self.size(values[1])
             else { continue }
-            let isRunning = (values[2] as? NSNumber)?.boolValue ?? false
             items.append(DockBounces.Item(id: id, frame: CGRect(origin: position, size: size), isRunning: isRunning))
         }
         return DockBounces.bouncing(items, dockEdge: dockEdge)
