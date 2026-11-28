@@ -57,7 +57,17 @@ rm -rf "$STAGE"
 mkdir -p "$STAGE"
 ditto "$APP" "$STAGE/$APP_NAME.app"
 ln -sfn /Applications "$STAGE/Applications"
-hdiutil create -volname "$APP_NAME" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >> "$LOG" 2>&1
+# hdiutil mounts the new image to fill it and then unmounts it. Another program on the Mac can
+# refuse that unmount, and hdiutil then stops with "Resource busy". Xcode's device service did
+# that on 2026-11-28. The second way builds the same image without mounting anything.
+if ! hdiutil create -volname "$APP_NAME" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >> "$LOG" 2>&1; then
+  say "hdiutil could not unmount its work image. Building the installer without mounting."
+  RAW="$OUT/dmg-raw.dmg"
+  rm -f "$RAW" "$DMG"
+  hdiutil makehybrid -hfs -hfs-volume-name "$APP_NAME" -o "$RAW" "$STAGE" >> "$LOG" 2>&1
+  hdiutil convert "$RAW" -format UDZO -o "$DMG" >> "$LOG" 2>&1
+  rm -f "$RAW"
+fi
 codesign --sign "$SIGN_IDENTITY" --timestamp "$DMG" >> "$LOG" 2>&1
 say "Installer: $DMG ($(du -h "$DMG" | cut -f1 | tr -d ' '))"
 
