@@ -49,6 +49,8 @@ struct SettingsSnapshot: Codable, Equatable, Sendable {
     var taskbarCornerRadius: Double?
     var taskbarShowApplicationsButton: Bool?
     var taskbarHoverNames: Bool?
+    /// What each style remembers, by the style's name ("windows", "apple", "custom"). Added in 1.6.1.
+    var taskbarStyleProfiles: [String: TaskbarStyleProfile]?
     var taskbarNameSize: String?
     var taskbarShowTrash: Bool?
     var taskbarBounceIcons: Bool?

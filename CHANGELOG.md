@@ -3,6 +3,19 @@
 Every release is listed here, newest first. The version comes from `Config/Version.xcconfig`
 and is changed with `./version.sh`. See "Versions and releases" in the README.
 
+## 1.6.1 (2026-11-29)
+
+### Changed
+
+- **Each style remembers its own settings.** Change anything while Windows Taskbar is chosen and it stays with Windows Taskbar. The same goes for Apple Dock and Custom. Choosing a style brings back what you set for it, also after a restart. Moving a slider no longer switches you to Custom.
+- **Reset resets only the chosen style.** The button now reads Reset Windows Taskbar, Reset Apple Dock, or Reset Custom, and leaves the other styles alone. Custom resets to the Windows numbers.
+- **What a style remembers:** Bar Length, Alignment, the five spacing sliders, the Applications button, Show App Names, and Glass Background. Icon size, position, and the apps themselves belong to no style.
+
+### Notes
+
+- Nothing changes on update. The look you have now becomes what your current style remembers. Custom starts as a copy of the look in use the first time you choose it.
+- What each style remembers travels in a settings file.
+
 ## 1.6.0 (2026-11-28)
 
 ### New

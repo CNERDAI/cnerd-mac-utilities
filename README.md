@@ -51,7 +51,8 @@ Every module has its own on and off switch. When a module is off it does nothing
 - **Any edge.** Bottom, top, left, or right. This is separate from the Dock's position.
 - **Drag it to another edge.** Press and hold an empty part of the taskbar and drag toward the left, right, top, or bottom of the screen. An outline shows where it will land. Let go to move it.
 - **Two looks, one click each.** Windows Taskbar runs edge to edge. Apple Dock is short, centered, rounded, and floats off the edge, with names on hover. Glass or solid background.
-- **Spacing sliders.** Icon Spacing, Bar Padding, End Padding, Edge Gap, and Corner Radius. The taskbar follows as you drag. Moving a slider makes the look Custom, and Reset Spacing puts the Windows numbers back.
+- **Spacing sliders.** Icon Spacing, Bar Padding, End Padding, Edge Gap, and Corner Radius. The taskbar follows as you drag.
+- **Each style remembers its own settings.** Whatever you change while Windows Taskbar, Apple Dock, or Custom is chosen stays with that style, and comes back when you choose it again. Reset puts only the chosen style back to how it started.
 - **Bar Length.** Full Width, or Fit to Icons, which grows and shrinks as apps open and quit, like the Dock.
 - **Alignment.** Left, center, or right on a top or bottom bar, and top, center, or bottom on a side bar. With Full Width, Center puts the buttons and apps together in the middle.
 - **App names on hover.** Point at an icon and its name shows beside the taskbar, the way the Dock does it. It works while another app is in front.

@@ -135,17 +135,14 @@ struct TaskbarSettingsView: View {
             } label: {
                 SettingLabel(
                     title: "Style",
-                    description: "Windows Taskbar runs edge to edge. Apple Dock is short, centered, and rounded, with names when you point at an icon. Moving a slider below makes it Custom."
+                    description: "Each style remembers its own settings. Change anything below and it stays with the style you have chosen. Windows Taskbar starts edge to edge, Apple Dock starts short, centered, and rounded, and Custom starts as a copy of the look you had."
                 )
             }
             .pickerStyle(.segmented)
 
             Picker(selection: Binding(
                 get: { settings.taskbarLengthMode },
-                set: { value in
-                    settings.taskbarLengthMode = value
-                    settings.markTaskbarStyleCustom()
-                }
+                set: { settings.taskbarLengthMode = $0 }
             )) {
                 ForEach(TaskbarLengthMode.allCases) { mode in
                     Text(mode.title).tag(mode)
@@ -159,10 +156,7 @@ struct TaskbarSettingsView: View {
 
             Picker(selection: Binding(
                 get: { settings.taskbarAlignment },
-                set: { value in
-                    settings.taskbarAlignment = value
-                    settings.markTaskbarStyleCustom()
-                }
+                set: { settings.taskbarAlignment = $0 }
             )) {
                 ForEach(TaskbarAlignment.allCases) { alignment in
                     Text(alignment.title(isHorizontal: isHorizontal)).tag(alignment)
@@ -179,37 +173,38 @@ struct TaskbarSettingsView: View {
             TaskbarSpacingRow(
                 title: "Icon Spacing", description: "Space between two apps.",
                 value: settings.taskbarIconSpacing, range: TaskbarMetrics.iconSpacingRange
-            ) { settings.taskbarIconSpacing = $0 } changed: { settings.markTaskbarStyleCustom() }
+            ) { settings.taskbarIconSpacing = $0 }
 
             TaskbarSpacingRow(
                 title: "Bar Padding", description: "Space between the icons and the long edges of the bar. More makes the bar thicker.",
                 value: settings.taskbarBarPadding, range: TaskbarMetrics.barPaddingRange
-            ) { settings.taskbarBarPadding = $0 } changed: { settings.markTaskbarStyleCustom() }
+            ) { settings.taskbarBarPadding = $0 }
 
             TaskbarSpacingRow(
                 title: "End Padding", description: "Space before the first button and after the last one.",
                 value: settings.taskbarEndPadding, range: TaskbarMetrics.endPaddingRange
-            ) { settings.taskbarEndPadding = $0 } changed: { settings.markTaskbarStyleCustom() }
+            ) { settings.taskbarEndPadding = $0 }
 
             TaskbarSpacingRow(
                 title: "Edge Gap", description: "How far the bar floats off the edge of the screen. Zero sits it on the edge.",
                 value: settings.taskbarEdgeGap, range: TaskbarMetrics.edgeGapRange
-            ) { settings.taskbarEdgeGap = $0 } changed: { settings.markTaskbarStyleCustom() }
+            ) { settings.taskbarEdgeGap = $0 }
 
             TaskbarSpacingRow(
                 title: "Corner Radius", description: "Zero for square corners. Higher is rounder, up to fully round ends.",
                 value: settings.taskbarCornerRadius, range: TaskbarMetrics.cornerRadiusRange
-            ) { settings.taskbarCornerRadius = $0 } changed: { settings.markTaskbarStyleCustom() }
+            ) { settings.taskbarCornerRadius = $0 }
 
             HStack {
                 Spacer()
-                Button("Reset Spacing") { settings.resetTaskbarSpacing() }
-                    .disabled(settings.taskbarMetrics == .standard)
+                Button("Reset \(settings.taskbarStyle.title)") { settings.resetStyle() }
+                    .disabled(!settings.canResetStyle)
+                    .help("Puts this style back to how it started. The other styles keep their settings.")
             }
         } header: {
             Text("Look and Spacing")
         } footer: {
-            Text("The taskbar follows each slider as you drag it. Reset Spacing puts the sliders, Bar Length, and Alignment back to the Windows Taskbar numbers. Windows keep clear of the whole edge the taskbar is on, even when the bar is short.")
+            Text("The taskbar follows each slider as you drag it. A style remembers these settings, the Applications button, Show App Names, and Glass Background. Reset puts only the chosen style back to how it started. Windows keep clear of the whole edge the taskbar is on, even when the bar is short.")
         }
         .disabled(!settings.taskbarEnabled)
     }
@@ -357,19 +352,13 @@ private struct TaskbarSpacingRow: View {
     let value: Double
     let range: ClosedRange<Double>
     let set: (Double) -> Void
-    /// Called after a change made by hand.
-    let changed: () -> Void
 
-    init(
-        title: String, description: String, value: Double, range: ClosedRange<Double>,
-        set: @escaping (Double) -> Void, changed: @escaping () -> Void
-    ) {
+    init(title: String, description: String, value: Double, range: ClosedRange<Double>, set: @escaping (Double) -> Void) {
         self.title = title
         self.description = description
         self.value = value
         self.range = range
         self.set = set
-        self.changed = changed
     }
 
     var body: some View {
@@ -382,7 +371,6 @@ private struct TaskbarSpacingRow: View {
                             let points = TaskbarMetrics.clamped(newValue, to: range)
                             guard points != value else { return }
                             set(points)
-                            changed()
                         }
                     ),
                     in: range

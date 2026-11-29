@@ -37,8 +37,9 @@ enum TaskbarAlignment: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-/// A ready-made look for the taskbar. Choosing one sets the spacing sliders and a few switches.
-/// Moving a slider by hand makes it Custom.
+/// A look for the taskbar. Each style remembers its own settings (`TaskbarStyleProfile`):
+/// whatever is changed while a style is chosen stays with that style, and choosing a style
+/// brings its settings back.
 enum TaskbarStyle: String, CaseIterable, Identifiable, Sendable {
     /// Full width, square, flush with the screen edge. How the taskbar has always looked.
     case windows
@@ -46,7 +47,7 @@ enum TaskbarStyle: String, CaseIterable, Identifiable, Sendable {
     /// The stored value has no "dock" in it on purpose: a settings file must never mention the
     /// Dock, so an import can never touch another Mac's Dock (see `SettingsBackup`).
     case apple
-    /// Whatever the sliders say.
+    /// A third look of your own. The first time it is chosen it starts as a copy of the look in use.
     case custom
 
     var id: String { rawValue }
@@ -124,4 +125,68 @@ struct TaskbarMetrics: Equatable, Sendable {
 
     /// The Apple Dock's corner radius as a share of its height.
     static let appleCornerShare: CGFloat = 0.34
+}
+
+/// What one style remembers: the Look and Spacing settings, the Applications button, the app
+/// names, and the glass. Icon size, position, and the apps themselves belong to no style.
+///
+/// Choices are stored as plain text, so a file with a choice this version does not know still
+/// reads (see `SettingsSnapshot`). None of the names mention the Dock.
+struct TaskbarStyleProfile: Codable, Equatable, Sendable {
+    var iconSpacing: Double
+    var barPadding: Double
+    var endPadding: Double
+    var edgeGap: Double
+    var cornerRadius: Double
+    var lengthMode: String
+    var alignment: String
+    var showApplicationsButton: Bool
+    var showAppNames: Bool
+    var glassBackground: Bool
+
+    init(metrics: TaskbarMetrics, showApplicationsButton: Bool, showAppNames: Bool, glassBackground: Bool) {
+        iconSpacing = Double(metrics.iconSpacing)
+        barPadding = Double(metrics.barPadding)
+        endPadding = Double(metrics.endPadding)
+        edgeGap = Double(metrics.edgeGap)
+        cornerRadius = Double(metrics.cornerRadius)
+        lengthMode = metrics.lengthMode.rawValue
+        alignment = metrics.alignment.rawValue
+        self.showApplicationsButton = showApplicationsButton
+        self.showAppNames = showAppNames
+        self.glassBackground = glassBackground
+    }
+
+    /// The spacing, kept inside the sliders' ranges. A choice this version does not know falls
+    /// back to the standard one.
+    var metrics: TaskbarMetrics {
+        TaskbarMetrics(
+            iconSpacing: CGFloat(TaskbarMetrics.clamped(iconSpacing, to: TaskbarMetrics.iconSpacingRange)),
+            barPadding: CGFloat(TaskbarMetrics.clamped(barPadding, to: TaskbarMetrics.barPaddingRange)),
+            endPadding: CGFloat(TaskbarMetrics.clamped(endPadding, to: TaskbarMetrics.endPaddingRange)),
+            edgeGap: CGFloat(TaskbarMetrics.clamped(edgeGap, to: TaskbarMetrics.edgeGapRange)),
+            cornerRadius: CGFloat(TaskbarMetrics.clamped(cornerRadius, to: TaskbarMetrics.cornerRadiusRange)),
+            lengthMode: TaskbarLengthMode(rawValue: lengthMode) ?? .full,
+            alignment: TaskbarAlignment(rawValue: alignment) ?? .start
+        )
+    }
+
+    /// The same profile with its values inside the sliders' ranges.
+    var clamped: TaskbarStyleProfile {
+        TaskbarStyleProfile(
+            metrics: metrics, showApplicationsButton: showApplicationsButton,
+            showAppNames: showAppNames, glassBackground: glassBackground
+        )
+    }
+
+    /// What a style starts as, and what Reset puts back. Custom starts from the Windows numbers
+    /// when reset; the first time it is chosen it copies the look in use instead.
+    static func original(for style: TaskbarStyle, iconSize: CGFloat) -> TaskbarStyleProfile {
+        switch style {
+        case .windows, .custom:
+            TaskbarStyleProfile(metrics: .standard, showApplicationsButton: true, showAppNames: true, glassBackground: true)
+        case .apple:
+            TaskbarStyleProfile(metrics: .apple(iconSize: iconSize), showApplicationsButton: false, showAppNames: false, glassBackground: true)
+        }
+    }
 }

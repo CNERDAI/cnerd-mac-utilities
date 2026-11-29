@@ -120,22 +120,98 @@ final class TaskbarLookSettingsTests: XCTestCase {
         wait(for: [announced], timeout: 1)
     }
 
-    func testMovingASliderMakesTheStyleCustomAndResetPutsItBack() {
+    func testEachStyleKeepsWhatWasChangedWhileItWasChosen() {
         let (defaults, cleanUp) = makeDefaults()
         defer { cleanUp() }
         let settings = AppSettings(defaults: defaults)
+
+        // Windows Taskbar, changed by hand. It stays Windows Taskbar.
         settings.taskbarIconSpacing = 12
-        settings.markTaskbarStyleCustom()
-        XCTAssertEqual(settings.taskbarStyle, .custom)
-        settings.resetTaskbarSpacing()
-        XCTAssertEqual(settings.taskbarMetrics, .standard)
+        settings.taskbarAlignment = .center
         XCTAssertEqual(settings.taskbarStyle, .windows)
 
-        // With the Applications button off, the reset spacing alone is not the Windows look.
-        settings.taskbarShowApplicationsButton = false
-        settings.taskbarEdgeGap = 8
-        settings.resetTaskbarSpacing()
+        // Apple Dock starts as the Dock look, then gets its own changes.
+        settings.applyStyle(.apple)
+        XCTAssertEqual(settings.taskbarMetrics, .apple(iconSize: CGFloat(settings.taskbarIconPoints)))
+        settings.taskbarCornerRadius = 30
+        settings.taskbarEdgeGap = 10
+
+        // Custom starts as a copy of the look in use, then gets its own changes.
+        settings.applyStyle(.custom)
+        XCTAssertEqual(settings.taskbarCornerRadius, 30)
+        settings.taskbarBarPadding = 15
+        settings.taskbarShowApplicationsButton = true
+
+        // Each one comes back as it was left.
+        settings.applyStyle(.windows)
+        XCTAssertEqual(settings.taskbarIconSpacing, 12)
+        XCTAssertEqual(settings.taskbarAlignment, .center)
+        XCTAssertEqual(settings.taskbarCornerRadius, 0)
+        XCTAssertTrue(settings.taskbarShowApplicationsButton)
+
+        settings.applyStyle(.apple)
+        XCTAssertEqual(settings.taskbarCornerRadius, 30)
+        XCTAssertEqual(settings.taskbarEdgeGap, 10)
+        XCTAssertEqual(settings.taskbarLengthMode, .fit)
+        XCTAssertFalse(settings.taskbarShowApplicationsButton)
+
+        settings.applyStyle(.custom)
+        XCTAssertEqual(settings.taskbarBarPadding, 15)
+        XCTAssertEqual(settings.taskbarCornerRadius, 30)
+        XCTAssertTrue(settings.taskbarShowApplicationsButton)
+
+        // And after a restart.
+        let again = AppSettings(defaults: defaults)
+        XCTAssertEqual(again.taskbarStyle, .custom)
+        XCTAssertEqual(again.taskbarBarPadding, 15)
+        again.applyStyle(.windows)
+        XCTAssertEqual(again.taskbarIconSpacing, 12)
+        again.applyStyle(.apple)
+        XCTAssertEqual(again.taskbarCornerRadius, 30)
+    }
+
+    func testResetPutsOnlyTheChosenStyleBack() {
+        let (defaults, cleanUp) = makeDefaults()
+        defer { cleanUp() }
+        let settings = AppSettings(defaults: defaults)
+        XCTAssertFalse(settings.canResetStyle, "Nothing to reset on a fresh setup")
+        settings.taskbarIconSpacing = 12
+        XCTAssertTrue(settings.canResetStyle)
+        settings.applyStyle(.apple)
+        settings.taskbarCornerRadius = 30
+
+        settings.resetStyle()
+        XCTAssertEqual(settings.taskbarStyle, .apple)
+        XCTAssertEqual(settings.taskbarMetrics, .apple(iconSize: CGFloat(settings.taskbarIconPoints)))
+        XCTAssertFalse(settings.canResetStyle)
+
+        settings.applyStyle(.windows)
+        XCTAssertEqual(settings.taskbarIconSpacing, 12, "Resetting Apple Dock leaves Windows Taskbar alone")
+        settings.resetStyle()
+        XCTAssertEqual(settings.taskbarMetrics, .standard)
+        XCTAssertTrue(settings.taskbarShowApplicationsButton)
+
+        settings.applyStyle(.custom)
+        settings.taskbarEdgeGap = 20
+        settings.resetStyle()
         XCTAssertEqual(settings.taskbarStyle, .custom)
+        XCTAssertEqual(settings.taskbarMetrics, .standard, "Custom resets to the Windows numbers")
+    }
+
+    func testTheLookInUseIsKeptWhenStylesStartBeingRemembered() {
+        // A Mac that ran 1.6.0 has a style and sliders but nothing remembered per style yet.
+        let (defaults, cleanUp) = makeDefaults()
+        defer { cleanUp() }
+        defaults.set("apple", forKey: "taskbar.style")
+        defaults.set(22.0, forKey: "taskbar.cornerRadius")
+        defaults.set("fit", forKey: "taskbar.lengthMode")
+        let settings = AppSettings(defaults: defaults)
+        XCTAssertEqual(settings.taskbarStyle, .apple)
+        XCTAssertEqual(settings.taskbarCornerRadius, 22)
+        settings.applyStyle(.windows)
+        settings.applyStyle(.apple)
+        XCTAssertEqual(settings.taskbarCornerRadius, 22, "The look from before is what Apple Dock remembers")
+        XCTAssertEqual(settings.taskbarLengthMode, .fit)
     }
 
     func testTheNewSettingsTravelInAFile() {
@@ -144,10 +220,11 @@ final class TaskbarLookSettingsTests: XCTestCase {
         defer { cleanUpSource(); cleanUpTarget() }
         let source = AppSettings(defaults: sourceDefaults)
         let target = AppSettings(defaults: targetDefaults)
+        source.taskbarIconSpacing = 9
         source.applyStyle(.apple)
+        source.applyStyle(.custom)
         source.taskbarIconSpacing = 7
         source.taskbarAlignment = .end
-        source.markTaskbarStyleCustom()
         source.taskbarHoverNames = false
 
         let snapshot = source.snapshot()
@@ -158,6 +235,30 @@ final class TaskbarLookSettingsTests: XCTestCase {
         XCTAssertFalse(target.taskbarShowApplicationsButton)
         XCTAssertFalse(target.taskbarHoverNames)
         XCTAssertEqual(target.snapshot(), snapshot)
+        // The other styles came along too.
+        target.applyStyle(.windows)
+        XCTAssertEqual(target.taskbarIconSpacing, 9)
+        target.applyStyle(.apple)
+        XCTAssertEqual(target.taskbarMetrics, .apple(iconSize: CGFloat(target.taskbarIconPoints)))
+    }
+
+    func testAFileWithoutRememberedStylesKeepsItsLookForItsStyle() {
+        let (defaults, cleanUp) = makeDefaults()
+        defer { cleanUp() }
+        let settings = AppSettings(defaults: defaults)
+        settings.applyStyle(.apple)
+        settings.applyStyle(.windows)
+        var file = SettingsSnapshot()
+        file.taskbarStyle = "apple"
+        file.taskbarCornerRadius = 25
+        file.taskbarCornerStyle = "rounded"
+        settings.apply(file)
+        XCTAssertEqual(settings.taskbarStyle, .apple)
+        XCTAssertEqual(settings.taskbarCornerRadius, 25)
+        settings.applyStyle(.windows)
+        XCTAssertEqual(settings.taskbarMetrics, .standard, "The import did not leak into Windows Taskbar")
+        settings.applyStyle(.apple)
+        XCTAssertEqual(settings.taskbarCornerRadius, 25)
     }
 
     func testAFileFromAnOlderVersionGetsItsShape() {

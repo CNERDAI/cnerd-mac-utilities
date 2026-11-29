@@ -43,6 +43,8 @@ final class AppSettings {
         case taskbarCornerRadius = "taskbar.cornerRadius"
         case taskbarShowApplicationsButton = "taskbar.showApplicationsButton"
         case taskbarHoverNames = "taskbar.hoverNames"
+        /// What each style remembers, as JSON. See `TaskbarStyleProfile`.
+        case taskbarStyleProfiles = "taskbar.styleProfiles"
         case taskbarNameSize = "taskbar.nameSize"
         case taskbarShowTrash = "taskbar.showTrash"
         case taskbarBounceIcons = "taskbar.bounceIcons"
@@ -84,7 +86,7 @@ final class AppSettings {
     var taskbarDisplayMode: TaskbarDisplayMode { didSet { store(taskbarDisplayMode.rawValue, .taskbarDisplayMode) } }
     /// Which taskbars an app shows on when more than one display has a taskbar.
     var taskbarAppScope: TaskbarAppScope { didSet { store(taskbarAppScope.rawValue, .taskbarAppScope) } }
-    var taskbarShowAppNames: Bool { didSet { store(taskbarShowAppNames, .taskbarShowAppNames) } }
+    var taskbarShowAppNames: Bool { didSet { store(taskbarShowAppNames, .taskbarShowAppNames); rememberLook() } }
     /// Which edge of each display the taskbar uses. Independent of the macOS Dock.
     var taskbarPosition: TaskbarPosition { didSet { store(taskbarPosition.rawValue, .taskbarPosition) } }
     /// Size of the app icons in points. See `TaskbarIconScale` for the range.
@@ -92,25 +94,29 @@ final class AppSettings {
     /// Where an app's name sits relative to its icon.
     var taskbarNamePosition: TaskbarNamePosition { didSet { store(taskbarNamePosition.rawValue, .taskbarNamePosition) } }
     /// Translucent glass look when on, solid bar when off.
-    var taskbarGlassBackground: Bool { didSet { store(taskbarGlassBackground, .taskbarGlassBackground) } }
-    /// The ready-made look last chosen, or Custom once a slider moved. See `applyStyle(_:)`.
+    var taskbarGlassBackground: Bool { didSet { store(taskbarGlassBackground, .taskbarGlassBackground); rememberLook() } }
+    /// The style in use. Whatever changes while it is chosen is remembered for it. See `applyStyle(_:)`.
     var taskbarStyle: TaskbarStyle { didSet { store(taskbarStyle.rawValue, .taskbarStyle) } }
+    /// What each style remembers. The style in use always matches the settings in use.
+    private(set) var taskbarStyleProfiles: [TaskbarStyle: TaskbarStyleProfile] = [:]
+    /// True while a style's settings are being put in place, so they are not remembered halfway.
+    @ObservationIgnored private var isLoadingStyle = false
     /// Full Width, or Fit to Icons like the Dock.
-    var taskbarLengthMode: TaskbarLengthMode { didSet { store(taskbarLengthMode.rawValue, .taskbarLengthMode) } }
+    var taskbarLengthMode: TaskbarLengthMode { didSet { store(taskbarLengthMode.rawValue, .taskbarLengthMode); rememberLook() } }
     /// Where the icons sit along the bar, or where a bar that fits its icons sits along its edge.
-    var taskbarAlignment: TaskbarAlignment { didSet { store(taskbarAlignment.rawValue, .taskbarAlignment) } }
+    var taskbarAlignment: TaskbarAlignment { didSet { store(taskbarAlignment.rawValue, .taskbarAlignment); rememberLook() } }
     /// Space between two apps, in points. See `TaskbarMetrics` for the ranges.
-    var taskbarIconSpacing: Double { didSet { store(taskbarIconSpacing, .taskbarIconSpacing) } }
+    var taskbarIconSpacing: Double { didSet { store(taskbarIconSpacing, .taskbarIconSpacing); rememberLook() } }
     /// Space between the icons and the long edges of the bar.
-    var taskbarBarPadding: Double { didSet { store(taskbarBarPadding, .taskbarBarPadding) } }
+    var taskbarBarPadding: Double { didSet { store(taskbarBarPadding, .taskbarBarPadding); rememberLook() } }
     /// Space before the first button and after the last one.
-    var taskbarEndPadding: Double { didSet { store(taskbarEndPadding, .taskbarEndPadding) } }
+    var taskbarEndPadding: Double { didSet { store(taskbarEndPadding, .taskbarEndPadding); rememberLook() } }
     /// Gap between the bar and the edge of the screen.
-    var taskbarEdgeGap: Double { didSet { storeShape(taskbarEdgeGap, .taskbarEdgeGap) } }
+    var taskbarEdgeGap: Double { didSet { storeShape(taskbarEdgeGap, .taskbarEdgeGap); rememberLook() } }
     /// How round the bar's corners are.
-    var taskbarCornerRadius: Double { didSet { storeShape(taskbarCornerRadius, .taskbarCornerRadius) } }
+    var taskbarCornerRadius: Double { didSet { storeShape(taskbarCornerRadius, .taskbarCornerRadius); rememberLook() } }
     /// The Applications button at the start of the taskbar.
-    var taskbarShowApplicationsButton: Bool { didSet { store(taskbarShowApplicationsButton, .taskbarShowApplicationsButton) } }
+    var taskbarShowApplicationsButton: Bool { didSet { store(taskbarShowApplicationsButton, .taskbarShowApplicationsButton); rememberLook() } }
     /// When on, an app's name shows beside the taskbar while the pointer is on its icon, unless
     /// the name is already drawn on the bar.
     var taskbarHoverNames: Bool { didSet { store(taskbarHoverNames, .taskbarHoverNames) } }
@@ -245,6 +251,10 @@ final class AppSettings {
         dockOffAgainAtLaunch = defaults.bool(forKey: Key.dockOffAgainAtLaunch.rawValue)
         showMenuBarIcon = defaults.bool(forKey: Key.showMenuBarIcon.rawValue)
         hasDonated = defaults.bool(forKey: Key.hasDonated.rawValue)
+        taskbarStyleProfiles = Self.loadStyleProfiles(from: defaults)
+        // The look in use is what its style remembers. On the first run of a version that
+        // remembers styles, this is how the look from before is kept.
+        rememberLook()
     }
 
     /// Puts every shortcut back to its default.
@@ -274,38 +284,83 @@ final class AppSettings {
         set { batch { applyCornerStyle(newValue) } }
     }
 
-    /// Sets the sliders and switches of a ready-made look. Icon size, position, and the apps
-    /// themselves are left alone. Custom keeps everything as it is.
+    /// The settings in use, as a style remembers them.
+    var currentStyleProfile: TaskbarStyleProfile {
+        TaskbarStyleProfile(
+            metrics: taskbarMetrics, showApplicationsButton: taskbarShowApplicationsButton,
+            showAppNames: taskbarShowAppNames, glassBackground: taskbarGlassBackground
+        )
+    }
+
+    /// Changes to a style and brings back the settings it remembers. A style that was never
+    /// chosen starts as its original look, and Custom starts as a copy of the look in use.
+    /// What is in use now is already remembered for the style it belongs to.
     func applyStyle(_ style: TaskbarStyle) {
         batch {
-            switch style {
-            case .windows:
-                setMetrics(.standard)
-                taskbarShowApplicationsButton = true
-            case .apple:
-                setMetrics(.apple(iconSize: CGFloat(taskbarIconPoints)))
-                taskbarShowApplicationsButton = false
-                taskbarShowAppNames = false
-                taskbarHoverNames = true
-                taskbarGlassBackground = true
-            case .custom:
-                break
-            }
-            taskbarStyle = style
+            rememberLook()
+            let profile = taskbarStyleProfiles[style]
+                ?? (style == .custom ? currentStyleProfile : originalProfile(for: style))
+            loadStyle(style, profile)
         }
     }
 
-    /// Puts the spacing back to the Windows Taskbar numbers and leaves the switches alone.
-    func resetTaskbarSpacing() {
-        batch {
-            setMetrics(.standard)
-            taskbarStyle = matchesWindowsLook ? .windows : .custom
+    /// Puts the style in use back to its original look: the Windows numbers for Windows Taskbar
+    /// and Custom, the Dock numbers for Apple Dock. The other styles keep what they remember.
+    func resetStyle() {
+        batch { loadStyle(taskbarStyle, originalProfile(for: taskbarStyle)) }
+    }
+
+    /// True when the style in use differs from its original look, so Reset would change something.
+    var canResetStyle: Bool {
+        currentStyleProfile != originalProfile(for: taskbarStyle)
+    }
+
+    private func originalProfile(for style: TaskbarStyle) -> TaskbarStyleProfile {
+        TaskbarStyleProfile.original(for: style, iconSize: CGFloat(taskbarIconPoints))
+    }
+
+    private func loadStyle(_ style: TaskbarStyle, _ profile: TaskbarStyleProfile) {
+        isLoadingStyle = true
+        setMetrics(profile.metrics)
+        taskbarShowApplicationsButton = profile.showApplicationsButton
+        taskbarShowAppNames = profile.showAppNames
+        taskbarGlassBackground = profile.glassBackground
+        taskbarStyle = style
+        isLoadingStyle = false
+        rememberLook()
+    }
+
+    /// Saves the settings in use as what the style in use remembers. Called after every change
+    /// to one of them, so leaving a style and coming back finds it as it was left.
+    private func rememberLook() {
+        guard !isLoadingStyle else { return }
+        let profile = currentStyleProfile
+        guard taskbarStyleProfiles[taskbarStyle] != profile else { return }
+        taskbarStyleProfiles[taskbarStyle] = profile
+        storeStyleProfiles()
+    }
+
+    private func storeStyleProfiles() {
+        let byName = Dictionary(uniqueKeysWithValues: taskbarStyleProfiles.map { ($0.key.rawValue, $0.value) })
+        if let data = try? JSONEncoder().encode(byName) {
+            defaults.set(data, forKey: Key.taskbarStyleProfiles.rawValue)
         }
     }
 
-    /// Called when a slider or a picker of the look changes by hand.
-    func markTaskbarStyleCustom() {
-        if taskbarStyle != .custom { taskbarStyle = .custom }
+    private static func loadStyleProfiles(from defaults: UserDefaults) -> [TaskbarStyle: TaskbarStyleProfile] {
+        guard let data = defaults.data(forKey: Key.taskbarStyleProfiles.rawValue),
+              let byName = try? JSONDecoder().decode([String: TaskbarStyleProfile].self, from: data)
+        else { return [:] }
+        return profiles(fromNames: byName)
+    }
+
+    /// The styles this version knows, with values kept inside the sliders' ranges.
+    private static func profiles(fromNames byName: [String: TaskbarStyleProfile]) -> [TaskbarStyle: TaskbarStyleProfile] {
+        var result: [TaskbarStyle: TaskbarStyleProfile] = [:]
+        for (name, profile) in byName {
+            if let style = TaskbarStyle(rawValue: name) { result[style] = profile.clamped }
+        }
+        return result
     }
 
     private var matchesWindowsLook: Bool {
@@ -325,9 +380,15 @@ final class AppSettings {
     /// The look a version 1.5.0 shape stands for. Only the gap and the corners change.
     private func applyCornerStyle(_ style: TaskbarCornerStyle) {
         let shape: TaskbarMetrics = style == .rounded ? .legacyRounded : .standard
+        // The shape is not remembered for the style that was in use before, only for the one
+        // it ends up in. During an import the whole look is remembered once, at the end.
+        let wasLoading = isLoadingStyle
+        isLoadingStyle = true
         taskbarEdgeGap = Double(shape.edgeGap)
         taskbarCornerRadius = Double(shape.cornerRadius)
         taskbarStyle = matchesWindowsLook ? .windows : .custom
+        isLoadingStyle = wasLoading
+        rememberLook()
     }
 
     /// The first time version 1.6.0 or later runs, the shape chosen in an older version becomes
@@ -383,6 +444,7 @@ final class AppSettings {
             taskbarCornerRadius: taskbarCornerRadius,
             taskbarShowApplicationsButton: taskbarShowApplicationsButton,
             taskbarHoverNames: taskbarHoverNames,
+            taskbarStyleProfiles: Dictionary(uniqueKeysWithValues: taskbarStyleProfiles.map { ($0.key.rawValue, $0.value) }),
             taskbarNameSize: taskbarNameSize.rawValue,
             taskbarShowTrash: taskbarShowTrash,
             taskbarBounceIcons: taskbarBounceIcons,
@@ -424,6 +486,13 @@ final class AppSettings {
 
             if let value = snapshot.taskbarDisplayMode.flatMap(TaskbarDisplayMode.init(rawValue:)) { taskbarDisplayMode = value }
             if let value = snapshot.taskbarAppScope.flatMap(TaskbarAppScope.init(rawValue:)) { taskbarAppScope = value }
+            // The look is put in place first and remembered once, at the end, for the style the
+            // file names. The other styles take what the file remembers for them.
+            isLoadingStyle = true
+            if let saved = snapshot.taskbarStyleProfiles {
+                taskbarStyleProfiles = Self.profiles(fromNames: saved)
+                storeStyleProfiles()
+            }
             if let value = snapshot.taskbarShowAppNames { taskbarShowAppNames = value }
             if let value = snapshot.taskbarReserveSpace { taskbarReserveSpace = value }
             if let value = snapshot.taskbarPosition.flatMap(TaskbarPosition.init(rawValue:)) { taskbarPosition = value }
@@ -443,6 +512,8 @@ final class AppSettings {
             if let value = snapshot.taskbarShowApplicationsButton { taskbarShowApplicationsButton = value }
             if let value = snapshot.taskbarHoverNames { taskbarHoverNames = value }
             if let value = snapshot.taskbarStyle.flatMap(TaskbarStyle.init(rawValue:)) { taskbarStyle = value }
+            isLoadingStyle = false
+            rememberLook()
             if let value = snapshot.taskbarNameSize.flatMap(TaskbarNameSize.init(rawValue:)) { taskbarNameSize = value }
             if let value = snapshot.taskbarShowTrash { taskbarShowTrash = value }
             if let value = snapshot.taskbarBounceIcons { taskbarBounceIcons = value }
