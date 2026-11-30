@@ -11,6 +11,7 @@ xcuserdata/
 Config/Signing.local.xcconfig
 Config/release.env
 
-# Earlier icon drafts. The current icon master is Artwork/App-Icon3.png
+# Earlier icon drafts. The current icon master is Artwork/App-Icon3.png, built into the app as
+# CNERDMacUtilities/Resources/AppIcon.icon (Apple's Icon Composer format)
 Artwork/App-Icon.png
 Artwork/App-Icon2.png

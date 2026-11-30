@@ -7,7 +7,7 @@ The source code of CNERD Mac Utilities is open source under the [Apache License 
 ## What this covers
 
 - Everything in this `Artwork` folder, including the CNERD AI logo and the app icon masters.
-- `CNERDMacUtilities/Resources/Assets.xcassets/AppIcon.appiconset` (the app icon).
+- `CNERDMacUtilities/Resources/AppIcon.icon` (the app icon, in Apple's Icon Composer format).
 - `CNERDMacUtilities/Resources/Assets.xcassets/AppLogo.imageset` (the app logo).
 - `CNERDMacUtilities/Resources/Assets.xcassets/CNERDAILogo.imageset` (the CNERD AI logo).
 - `docs/images` (the banner and other pictures used in the documentation).

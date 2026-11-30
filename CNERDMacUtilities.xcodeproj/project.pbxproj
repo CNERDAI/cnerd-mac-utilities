@@ -15,6 +15,7 @@
 		0F3FEC4693F8A75B1D917694 /* QuickFolderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 760954F91F7FB565E74FB55D /* QuickFolderTests.swift */; };
 		127F1762F73B0D74D92B0FCA /* GeneralSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25819696621245BE6761785C /* GeneralSettingsView.swift */; };
 		158C761DDD0BFD2A7366239B /* SupportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CC8C9F6F9568E3E952EC99C /* SupportTests.swift */; };
+		165375A033633A2D02AA58E5 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 393B79FAC5AED3BCD6A8C2A4 /* AppIcon.icon */; };
 		1CF4FAD58886C28D42AEBE09 /* AppIconsSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0B41565F4A745F496D73680 /* AppIconsSettingsView.swift */; };
 		21FAA220F55A513F608D4389 /* DashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACC8C7EB549CAAF811343F2B /* DashboardView.swift */; };
 		280CF15967A7D0CA29EAB40A /* QuickFolder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A668E2DB44D4441707B5AB6 /* QuickFolder.swift */; };
@@ -32,6 +33,7 @@
 		4A35D3042B96ACBCF8C746A1 /* UtilityModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0C84886A7A2EC8C6750E319 /* UtilityModule.swift */; };
 		4AAEDE151CAE9FC4376D1FFA /* SettingsComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7088B1211E9C397021F5C742 /* SettingsComponents.swift */; };
 		4FB0EEB1DCC9CF4F0C6729A6 /* DesktopSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5105B0CB8F16DA59BC470782 /* DesktopSettingsView.swift */; };
+		54976DC87F260AAAC395E95D /* AppIconTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C36EBD16C910FA95342FBB54 /* AppIconTests.swift */; };
 		579C239874669C2439D3FAC7 /* WindowFrameStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A9A8AF5D467BF2C206E077B /* WindowFrameStore.swift */; };
 		59AB0C3B16C1E1DCE0BF82A2 /* HotKeyService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 669E4FCBE4903807A3951F22 /* HotKeyService.swift */; };
 		5CB8C5BE082B1EC4402D867C /* ScreenGeometryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62A8B941233EE07B1A785925 /* ScreenGeometryTests.swift */; };
@@ -96,6 +98,7 @@
 		256ED421F1C6E804D261C939 /* WindowLocator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowLocator.swift; sourceTree = "<group>"; };
 		25819696621245BE6761785C /* GeneralSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeneralSettingsView.swift; sourceTree = "<group>"; };
 		2B52E1B874DF067152096A8D /* AppEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppEnvironment.swift; sourceTree = "<group>"; };
+		393B79FAC5AED3BCD6A8C2A4 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		3C9C100A69F655F975304CC1 /* TaskbarMenuRegionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskbarMenuRegionTests.swift; sourceTree = "<group>"; };
 		3F765B024ACA3CBEA01B9608 /* ShortcutRecorderRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutRecorderRow.swift; sourceTree = "<group>"; };
 		400F4977051965266AC58DAD /* FinderSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinderSettingsView.swift; sourceTree = "<group>"; };
@@ -137,6 +140,7 @@
 		B1E6CD02D321C2EBA6197833 /* TaskbarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskbarController.swift; sourceTree = "<group>"; };
 		BB07098A44522D5F64D7D5BB /* KeyCombo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyCombo.swift; sourceTree = "<group>"; };
 		BEE416BA10683A9E857DCD9E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		C36EBD16C910FA95342FBB54 /* AppIconTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconTests.swift; sourceTree = "<group>"; };
 		CBFAC1C77813DA9C19B6402D /* DesktopController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopController.swift; sourceTree = "<group>"; };
 		CEDFAA15452158B6A251AD99 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		D08C0EB11881A6E4A9DE2314 /* TaskbarBounceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskbarBounceTests.swift; sourceTree = "<group>"; };
@@ -179,6 +183,7 @@
 		073AF8CD7F91AA4326D0B613 /* CNERDMacUtilitiesTests */ = {
 			isa = PBXGroup;
 			children = (
+				C36EBD16C910FA95342FBB54 /* AppIconTests.swift */,
 				73B33A8C89735C17720EB0FF /* BrandTests.swift */,
 				94191225FD58D2AD780672D6 /* ModelTests.swift */,
 				760954F91F7FB565E74FB55D /* QuickFolderTests.swift */,
@@ -323,6 +328,7 @@
 		CC0FE93CBFEF16E6F8CBD5BE /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				393B79FAC5AED3BCD6A8C2A4 /* AppIcon.icon */,
 				BEE416BA10683A9E857DCD9E /* Assets.xcassets */,
 			);
 			path = Resources;
@@ -485,6 +491,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				165375A033633A2D02AA58E5 /* AppIcon.icon in Resources */,
 				DAF94D61D9E62E8C3A9567BD /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -496,6 +503,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				54976DC87F260AAAC395E95D /* AppIconTests.swift in Sources */,
 				38C64BB335F19543D65E0029 /* BrandTests.swift in Sources */,
 				B2412B3CBE43676DFCAB0376 /* ModelTests.swift in Sources */,
 				0F3FEC4693F8A75B1D917694 /* QuickFolderTests.swift in Sources */,

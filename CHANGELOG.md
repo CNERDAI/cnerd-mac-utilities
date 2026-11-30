@@ -3,6 +3,17 @@
 Every release is listed here, newest first. The version comes from `Config/Version.xcconfig`
 and is changed with `./version.sh`. See "Versions and releases" in the README.
 
+## 1.6.2 (2026-11-29)
+
+### Fixed
+
+- **The white border around the app icon in the Dock.** macOS 26 and later put an icon in the older format on a light plate. The icon is now in Apple's new icon format, so the Dock, Finder, and the app switcher show it edge to edge, the way the taskbar always did. The artwork is the same.
+
+### Notes
+
+- macOS 14 and 15 get the classic icon from the same artwork.
+- If the Dock still shows the old icon after updating, quit the app and open it again. macOS keeps icons in a cache.
+
 ## 1.6.1 (2026-11-29)
 
 ### Changed
