@@ -82,7 +82,7 @@ struct GeneralSettingsView: View {
             } header: {
                 Text("Permissions")
             } footer: {
-                Text("CNERD Mac Utilities only asks for a permission when a feature needs it. It collects no data and makes no network connections.")
+                Text("CNERD Mac Utilities only asks for a permission when a feature needs it. It collects no data. Its only network connection is the update check below, which asks GitHub for the newest version.")
             }
 
             Section {
@@ -114,6 +114,8 @@ struct GeneralSettingsView: View {
             } footer: {
                 Text("Permissions and Launch at Login are not part of the file, because macOS asks for those on each Mac. The file never leaves your Mac unless you send it.")
             }
+
+            UpdatesSection()
 
             Section {
                 BrandHeader()
@@ -157,6 +159,57 @@ struct GeneralSettingsView: View {
         case .granted: .good
         case .denied: .attention
         case .notDetermined, .unavailable: .off
+        }
+    }
+}
+
+/// Check for Updates, on the General Settings page.
+private struct UpdatesSection: View {
+    @Environment(AppEnvironment.self) private var environment
+
+    var body: some View {
+        @Bindable var settings = environment.settings
+        let updates = environment.updates
+
+        Section {
+            SettingRow("Version \(AppInfo.versionDisplay)", description: "Updates come from the project's releases on GitHub. Each one is checked for CNERD AI's signature and Apple's notarization before it is installed.") {
+                Button("Check for Updates") {
+                    Task { await updates.check(.settingsPage) }
+                }
+                .disabled(updates.isBusy)
+            }
+            SettingToggle(
+                title: "Check for Updates Automatically",
+                description: "Once a day, asks GitHub whether a newer version is out, and asks you before installing it. Nothing about you or your Mac is sent.",
+                isOn: $settings.updatesCheckAutomatically
+            )
+            switch updates.state {
+            case .idle:
+                EmptyView()
+            case .checking:
+                NoticeRow(text: "Checking GitHub…")
+            case .upToDate:
+                NoticeRow(text: "You have the newest version.", kind: .success)
+            case .available(let update):
+                SettingRow("Version \(update.version) is available", description: update.notes) {
+                    HStack {
+                        Button("Release Notes") { NSWorkspace.shared.open(update.pageURL) }
+                        if updates.canInstall {
+                            Button("Install and Relaunch") { Task { await updates.install(update) } }
+                                .buttonStyle(.borderedProminent)
+                        } else {
+                            Button("Download") { NSWorkspace.shared.open(update.pageURL) }
+                                .buttonStyle(.borderedProminent)
+                        }
+                    }
+                }
+            case .installing(let update):
+                NoticeRow(text: "Downloading and checking version \(update.version). The app restarts when it is ready.")
+            case .failed(let message):
+                NoticeRow(text: message, kind: .warning)
+            }
+        } header: {
+            Text("Updates")
         }
     }
 }

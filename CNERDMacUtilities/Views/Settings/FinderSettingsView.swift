@@ -36,6 +36,41 @@ struct FinderSettingsView: View {
             .disabled(!settings.finderEnabled)
 
             Section {
+                Toggle(isOn: Binding(
+                    get: { environment.finderMenu.isEnabled },
+                    set: { environment.finderMenu.setEnabled($0) }
+                )) {
+                    SettingLabel(
+                        title: "Copy Path in Finder's Right-Click Menu",
+                        description: "Right-click a file or folder in Finder for Copy Path (the folder it is in) and Copy Path with File Name (the full path). Right-click the empty part of a Finder window to copy that folder's path. Paste it into any document, Terminal, or a Go to Folder box."
+                    )
+                }
+                if let message = environment.finderMenu.message {
+                    NoticeRow(text: message, kind: .warning)
+                    Button("Open Finder Extensions Settings") { environment.finderMenu.openExtensionSettings() }
+                }
+            } header: {
+                Text("Finder Right-Click Menu")
+            } footer: {
+                Text("macOS decides where in the menu the two items show. The menu works even while this app is not running. Hold Option in Finder's own menu for Apple's Copy as Pathname.")
+            }
+
+            Section {
+                SettingRow("Search", description: "Right-click Finder on the taskbar and choose Search, or use Search in the menu bar icon. Type a few letters of an app, a file, or a folder. Return opens it, Command-Return shows it in Finder, Esc closes.") {
+                    Button {
+                        finder.showSearch()
+                    } label: {
+                        Label("Search…", systemImage: "magnifyingglass")
+                    }
+                }
+            } header: {
+                Text("Search")
+            }
+            .disabled(!settings.finderEnabled)
+
+            RecentFoldersSection()
+
+            Section {
                 SettingRow("Copy Selected File Path", description: "Copies the full path of the files or folders selected in Finder to the clipboard.") {
                     Button {
                         finder.copySelectionPath()
@@ -93,7 +128,10 @@ struct FinderSettingsView: View {
             }
             .disabled(!settings.finderEnabled)
         }
-        .onAppear { finder.refreshHiddenFilesState() }
+        .onAppear {
+            finder.refreshHiddenFilesState()
+            environment.finderMenu.refresh()
+        }
         .confirmationDialog(
             "Restart Finder?",
             isPresented: $isConfirmingFinderRestart
@@ -122,5 +160,52 @@ struct FinderSettingsView: View {
         guard let first = paths.first else { return "Nothing copied." }
         if paths.count == 1 { return "Copied: \(first)" }
         return "Copied \(paths.count) paths, starting with: \(first)"
+    }
+}
+
+/// Clearing Finder's Recent Folders, on the Finder Enhancements page.
+private struct RecentFoldersSection: View {
+    @Environment(AppEnvironment.self) private var environment
+
+    var body: some View {
+        let recent = environment.recentFolders
+
+        Section {
+            Toggle(isOn: Binding(
+                get: { environment.settings.finderClearsRecentFolders },
+                set: { recent.setAutomatic($0) }
+            )) {
+                SettingLabel(
+                    title: "Keep Finder's Recent Folders Cleared",
+                    description: "Clears the list of folders in the menu of Finder's icon in the Apple Dock. It is cleared when you turn this on, then once a day while this app is running."
+                )
+            }
+            SettingRow("Clear Recent Folders", description: "Clears the list once, right now.") {
+                Button("Clear Now") { Task { await recent.clear() } }
+                    .disabled(recent.isClearing)
+            }
+            if let outcome = recent.lastOutcome {
+                NoticeRow(text: Self.text(for: outcome), kind: outcome.isDone ? .success : .warning)
+                if outcome == .needsPermission {
+                    Button("Request Access") { environment.permissions.requestAccessibility() }
+                }
+            }
+        } header: {
+            Text("Finder's Recent Folders")
+        } footer: {
+            Text("This also empties Go > Recent Folders in Finder, because it is the same list. It can't be undone. The folders themselves are not touched. Needs the Accessibility permission.")
+        }
+        .disabled(!environment.settings.finderEnabled)
+    }
+
+    private static func text(for outcome: RecentFoldersService.Outcome) -> String {
+        switch outcome {
+        case .cleared(let count): count == 1 ? "Cleared 1 folder." : "Cleared \(count) folders."
+        case .alreadyEmpty: "The list is already empty."
+        case .needsPermission: "Allow Accessibility for this app first."
+        case .finderNotRunning: "Finder is not running. Open Finder and try again."
+        case .commandNotFound: "Finder's Clear Menu command was not found, so nothing was changed. Use Go > Recent Folders > Clear Menu in Finder."
+        case .notCleared: "Finder did not clear the list. Use Go > Recent Folders > Clear Menu in Finder."
+        }
     }
 }

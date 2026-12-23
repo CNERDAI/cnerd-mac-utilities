@@ -9,9 +9,39 @@
 Free, open source utilities that make a Mac feel familiar to people who come from Windows.
 Native Swift, no dependencies, no account, no data collection. Developed by [CNERD AI](https://cnerd.ai).
 
-**[Download free at cnerd.ai/apps/mac-utilities](https://cnerd.ai/apps/mac-utilities)**
+**[Download the newest version free from GitHub](https://github.com/CNERDAI/cnerd-mac-utilities/releases/latest)** or read more at [cnerd.ai/apps/mac-utilities](https://cnerd.ai/apps/mac-utilities).
 
 If it saves you time, you can [support development with a donation](https://cnerd.ai/shop/?app=mac-utilities).
+
+## Power features
+
+The newest and strongest things the app does, from versions 1.6 and 1.7.
+
+**Finder**
+
+- **Copy Path and Copy Path with File Name.** Right-click a file or folder in Finder. Copy Path copies the folder it is in. Copy Path with File Name copies the whole path, ready to paste. macOS decides where the two lines sit in the menu.
+- **Search from the taskbar.** Right-click Finder on the taskbar, choose Search, and type a few letters of an app, a file, or a folder. Return opens it, and Command-Return shows it in Finder.
+- **Clear Finder's Recent Folders.** Finder keeps a growing list of folders in the menu of its Dock icon. Empty it with one click, or have the app do it once a day while it runs. The daily clearing is off until you turn it on. It is the same list as Go > Recent Folders in Finder, so that is emptied too, and it can't be undone.
+
+**Taskbar**
+
+- **Two looks, one click apart.** Windows Taskbar runs edge to edge. Apple Dock is short, centered, and rounded. Each look remembers its own settings.
+- **Look and Spacing.** Five sliders set the icon spacing, padding, edge gap, and corners, and the taskbar follows as you drag.
+- **Fit to Icons.** The bar is only as long as what is on it, and grows and shrinks as apps open and quit.
+- **Icons that bounce when an app needs you,** and app names when you point at an icon.
+
+**Updates**
+
+- **Check for Updates.** The app finds a new version on GitHub and installs it after you say yes. It checks that the download is genuine first.
+
+## What's new in 1.7.0
+
+- Copy Path and Copy Path with File Name in Finder's right-click menu
+- Search for apps, files, and folders
+- Clear Finder's Recent Folders, by hand or once a day
+- Check for Updates, built in
+
+Version 1.6.2 and earlier cannot update themselves, so install 1.7.0 by hand once. Every change is in the [CHANGELOG](CHANGELOG.md).
 
 ## The quick 10
 
@@ -24,7 +54,7 @@ If it saves you time, you can [support development with a donation](https://cner
 7. **Auto-fit.** Too many apps? Names hide, icons shrink, and the rest go behind a "+N" button.
 8. **Hidden apps.** Tuck running apps behind one button that shows how many are running.
 9. **One switch back to the Apple Dock.** And one switch to return to the taskbar.
-10. **Finder tools.** Quick folders in Finder's right-click menu, show hidden files, and copy a file's full path.
+10. **Finder tools.** Copy a path from Finder's right-click menu, search from the taskbar, quick folders, and show hidden files.
 
 The full list is next.
 
@@ -124,6 +154,9 @@ Every module has its own on and off switch. When a module is off it does nothing
 - **Show Hidden Files.** The app asks before it restarts Finder.
 - **Copy Selected File Path.** Copies the full path of the files or folders selected in Finder. Also in the menu bar icon's menu.
 - **Quick Folders.** Home, Documents, Downloads, Desktop, and Applications, plus any folders you add. They are one right-click away: right-click Finder on the taskbar and the menu starts with them, with Add Folder at the end.
+- **Copy Path in Finder's right-click menu.** Copy Path copies the folder an item is in, and Copy Path with File Name copies the full path. Right-click the empty part of a window for that folder's path.
+- **Search.** Right-click Finder on the taskbar and choose Search, or use the menu bar icon. Type a few letters of an app, a file, or a folder, and press Return to open it.
+- **Clear Recent Folders.** Empties the list of folders in the menu of Finder's icon in the Apple Dock, with Clear Now or once a day by itself (off at first). It is the same list as Go > Recent Folders in Finder, so that is emptied too, and it can't be undone.
 
 ### Desktop Manager
 
@@ -135,13 +168,14 @@ Every module has its own on and off switch. When a module is off it does nothing
 
 - **Dashboard.** Every utility with its on and off state, the Accessibility permission, Launch at Login, and the version.
 - **Export and import.** General Settings saves your whole setup to one file: the taskbar with its apps and groups, the per-display setup, the keyboard shortcuts, and every switch. Import it on another Mac to get the same setup. Your settings are saved before an import, so one click undoes it.
-- **Menu bar icon.** Window commands, Copy Finder Selection Path, the taskbar and Apple Dock switch, Open, Donate, and Quit. The icon can be turned off.
+- **Menu bar icon.** Window commands, Copy Finder Selection Path, Search, Check for Updates, the taskbar and Apple Dock switch, Open, Donate, and Quit. The icon can be turned off.
+- **Check for Updates.** Asks GitHub for the newest release and installs it after you say yes. It checks the download's checksum, its signature, and Apple's notarization first. The app also looks by itself at most once a day, and a switch in General Settings turns that off.
 - **Launch at Login.**
 - **Light and dark.** Follows your macOS setting.
 - **Permissions in one place.** General Settings shows each permission, whether it is granted, and a button to grant it. The app asks only when a feature needs it.
 - **Stays out of the way.** Closing the window does not quit the app.
 - **Version and build number** in the sidebar, the Dashboard, and General Settings.
-- **Private.** No account, no data collection, and no network connections.
+- **Private.** No account and no data collection. The only network connection is the update check, which asks GitHub for the newest version.
 - **Free and open source.** Apache 2.0 license, no dependencies. A Donate menu for anyone who wants to help, and an I Have Donated switch on the honor system.
 - **Signed and notarized by Apple.** One download for Apple silicon and Intel.
 
@@ -154,7 +188,7 @@ Limits and test notes for each feature are in [docs/FEASIBILITY.md](docs/FEASIBI
 
 ## Install
 
-**Download:** get it free at [cnerd.ai/apps/mac-utilities](https://cnerd.ai/apps/mac-utilities). It is signed and notarized by Apple. Open the `.dmg` and drag the app to Applications. The same `.dmg` is also attached to each [GitHub release](https://github.com/CNERDAI/cnerd-mac-utilities/releases/latest).
+**Download:** get the `.dmg` from the [newest GitHub release](https://github.com/CNERDAI/cnerd-mac-utilities/releases/latest). It is free, signed, and notarized by Apple. Open it and drag the app to Applications.
 
 **Build it yourself:**
 
@@ -201,12 +235,12 @@ The app asks for a permission only when a feature needs it.
 
 | Permission | Used for | When macOS asks |
 | --- | --- | --- |
-| Accessibility | Moving and resizing other apps' windows, the green button option. Reading the badges the Dock shows, for the taskbar's badges and bouncing icons. | When you click Request Access |
+| Accessibility | Moving and resizing other apps' windows, the green button option. Reading the badges the Dock shows, for the taskbar's badges and bouncing icons. Pressing Finder's own Clear Menu command, to clear Recent Folders. | When you click Request Access |
 | Automation: Finder | Reading which files are selected, to copy their paths. Emptying the Trash from the taskbar. Once allowed, also counting the items in the Trash, so the taskbar shows it full or empty. | First use of Copy Path or Empty Trash |
 | Automation: System Events | Changing Dock auto-hide, position, and size | First use of a Dock switch |
 | Desktop folder | Listing the files on your Desktop | First time you open Desktop Manager |
 
-The app makes no network connections. The Donate buttons open a web page in your browser.
+The app makes one kind of network connection: Check for Updates. It asks GitHub's public release list for this project what the newest version is, and downloads the installer from the same place only after you choose to install. It sends nothing about you, your files, or your settings. The request names the app and its version, and as with any web request, GitHub sees your IP address. The daily check can be turned off in General Settings, and then the app connects only when you click Check for Updates. The Donate buttons open a web page in your browser.
 
 ## How it works, and what macOS does not allow
 
@@ -257,14 +291,16 @@ CNERDMacUtilities/
   App/                          App entry point and app delegate
   Core/                         Settings store, environment, shared types
   Models/                       Plain data types and pure layout and ordering rules
-  Services/                     Permissions, login item, global hot keys, Dock facts, window locations
+  Services/                     Permissions, login item, global hot keys, Dock facts, window locations, updates
   Modules/
     WindowManager/              Accessibility window control, geometry, green button tap
     Taskbar/                    Taskbar panels, running apps, Dock settings
-    FinderEnhancements/         Finder preferences, selection path, folders
+    FinderEnhancements/         Finder preferences, selection path, folders, search
     DesktopManager/             Desktop file list, displays
   Views/                        SwiftUI screens, one per module, plus shared components
   Resources/                    Asset catalog, including the app icon
+CNERDFinderSync/                The Finder extension: Copy Path in Finder's right-click menu
+Shared/                         Code the app and the extension both use
 CNERDMacUtilitiesTests/         Unit tests
 docs/                           FEASIBILITY.md, ARCHITECTURE.md, and images for this page
 CHANGELOG.md                    What changed in each release

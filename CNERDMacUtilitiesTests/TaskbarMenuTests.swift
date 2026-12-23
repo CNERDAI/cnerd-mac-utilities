@@ -58,6 +58,24 @@ final class TaskbarMenuBuilderTests: XCTestCase {
         XCTAssertEqual(ran, ["open", "keep false", "elgato true"])
     }
 
+    func testSearchIsRightAboveTheSettings() {
+        var searched = 0
+        let finder = TaskbarMenuBuilder.menu(TaskbarMenuBuilder.lastItems(
+            showInFinder: {}, search: { searched += 1 }, settings: {}, quit: {}
+        ))
+        XCTAssertEqual(finder.items.map(\.title), ["Show in Finder", "", "Search…", "Taskbar & Dock Settings…", "", "Quit"])
+        finder.performActionForItem(at: 2)
+        XCTAssertEqual(searched, 1)
+
+        // Any other app, and Finder while Finder Enhancements is off.
+        let other = TaskbarMenuBuilder.menu(TaskbarMenuBuilder.lastItems(showInFinder: {}, search: nil, settings: {}, quit: {}))
+        XCTAssertEqual(other.items.map(\.title), ["Show in Finder", "", "Taskbar & Dock Settings…", "", "Quit"])
+
+        // In a pop-up, which has no settings line, with the app not running.
+        let popup = TaskbarMenuBuilder.menu(TaskbarMenuBuilder.lastItems(showInFinder: {}, search: {}, settings: nil, quit: nil))
+        XCTAssertEqual(popup.items.map(\.title), ["Show in Finder", "", "Search…"])
+    }
+
     func testDividersAreTidiedAndEmptySubmenusLeftOut() {
         let menu = TaskbarMenuBuilder.menu([
             .divider,

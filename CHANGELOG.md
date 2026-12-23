@@ -3,6 +3,29 @@
 Every release is listed here, newest first. The version comes from `Config/Version.xcconfig`
 and is changed with `./version.sh`. See "Versions and releases" in the README.
 
+## 1.7.0 (2026-12-23)
+
+### New
+
+- **Copy Path in Finder's right-click menu.** Right-click a file or folder in Finder for Copy Path (the folder it is in) and Copy Path with File Name (the full path). Right-click the empty part of a Finder window to copy that folder's path. A switch in Finder Enhancements turns both off.
+- **Search.** Right-click Finder on the taskbar and choose Search, or use Search in the menu bar icon. Type a few letters of an app, a file, or a folder. Return opens it, Command-Return shows it in Finder, Escape closes the window.
+- **Clear Finder's Recent Folders.** Finder keeps a growing list of folders in the menu of its icon in the Apple Dock. Clear Now empties it, and Keep Finder's Recent Folders Cleared does so once a day while the app runs. The switch is off until you turn it on. It also empties Go > Recent Folders in Finder, because it is the same list, and it can't be undone. The folders themselves are not touched. Needs the Accessibility permission.
+- **Check for Updates.** In General Settings, the menu bar icon, and the app menu. The app asks GitHub for the newest release and, after you say yes, downloads it, checks that it is genuine, installs it, and opens again. It also looks by itself at most once a day, which a switch turns off.
+
+### Changed
+
+- **The app now makes one network connection: the update check.** It goes to this project's releases on GitHub. No account, no telemetry, and nothing about you or your settings is sent. Earlier versions made no network connections at all.
+
+### Fixed
+
+- The macOS Dock no longer comes back when the app is quit and opened again within a few seconds.
+
+### Notes
+
+- Version 1.6.2 and earlier cannot update themselves. Install 1.7.0 by hand once. Later versions can come through Check for Updates.
+- macOS decides where the Copy Path lines sit in Finder's menu. If they are missing, turn on the CNERD Mac Utilities extension in System Settings.
+- The Recent Folders switch is part of an exported settings file.
+
 ## 1.6.2 (2026-11-29)
 
 ### Fixed

@@ -86,6 +86,10 @@ struct FinderFolderActions {
     var add: () -> Void
     /// Opens the settings screen where folders are added and removed.
     var edit: () -> Void
+    /// Opens the search window.
+    var search: (() -> Void)? = nil
+    /// False while Finder Enhancements is off, and the menu then leaves Search out.
+    var canSearch: () -> Bool = { false }
 }
 
 /// One app shown on the taskbar: running, kept on the taskbar, or both.

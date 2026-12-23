@@ -13,6 +13,8 @@ CNERDMacUtilitiesApp (SwiftUI App)
      ├─ PermissionsService   Accessibility and Automation status
      ├─ LoginItemService     launch at login (SMAppService)
      ├─ SettingsTransferService   export, import, and undo of the whole setup
+     ├─ UpdateService        Check for Updates, the only network connection
+     ├─ RecentFoldersService clears Finder's Recent Folders
      ├─ WindowManagerController
      ├─ TaskbarController
      ├─ FinderController
@@ -27,7 +29,7 @@ CNERDMacUtilitiesApp (SwiftUI App)
 
 - Controllers and services are `@MainActor`. C callbacks (hot keys, the event tap) hop to the main actor with `MainActor.assumeIsolated`, because those callbacks are delivered on the main thread.
 - Anything that can be a pure function is one: `ScreenGeometry`, `TaskbarLayout`, `TaskbarOrdering`, `TaskbarGrouping`, `TaskbarFitting`, `TaskbarAppScope`, `TaskbarDisplayRules`, `AppTopicClassifier`, `DockBadges`, `DockBounces`. These have unit tests and no system calls.
-- Event driven. The app reacts to workspace, screen, and Dock notifications, and to the release of the mouse button while taskbars show apps per display. The timers: a short, bounded one that waits for the Accessibility permission after the person asks for it, and, while a taskbar shows, the looks at the Dock for badges (every two seconds) and for bouncing icons (about twice a second). macOS announces neither.
+- Event driven. The app reacts to workspace, screen, and Dock notifications, and to the release of the mouse button while taskbars show apps per display. The timers: a short, bounded one that waits for the Accessibility permission after the person asks for it, and, while a taskbar shows, the looks at the Dock for badges (every two seconds) and for bouncing icons (about twice a second). macOS announces neither. `UpdateService` and `RecentFoldersService` each compare a stored date with the clock once an hour.
 
 ## Window Manager
 
@@ -70,8 +72,17 @@ CNERDMacUtilitiesApp (SwiftUI App)
 ## Finder Enhancements and Desktop Manager
 
 - **`FinderController`** reads and writes Finder's hidden files preference, asks Finder for its selection through Apple Events, and opens folders with `NSWorkspace`.
+- **`CNERDFinderSync`** is a Finder Sync extension inside the app. It adds the Copy Path lines to Finder's right-click menu and runs without the app. `FinderMenuService` is the app's side of it. Both use the path rules in `Shared/PathText.swift`.
+- **Search.** `SearchController` owns the window and the Spotlight query. `SearchRanking` holds the pure rules for what fits and in which order.
+- **`RecentFoldersService`** presses Finder's Clear Menu command for Recent Folders through the Accessibility API, off the main thread, then looks again to be sure the list is empty. `RecentFoldersRules` decides which menu line that is, by Finder's command names and never by title, and when the daily clearing is due.
 - **`DesktopController`** lists the Desktop folder off the main thread and reads display facts from `NSScreen`. It never changes a file.
+
+## Updates
+
+- **`UpdateService`** asks GitHub's public release list for the newest version, on request or at most once a day, and shows the result.
+- **`UpdateRules`** holds the pure rules: comparing versions, which release and download addresses count, the checksum, and the signing requirement.
+- **`UpdateInstaller`** downloads the installer after a yes and checks its checksum, signature, notarization, and version. A script then swaps the app once it has quit.
 
 ## Tests
 
-`CNERDMacUtilitiesTests` covers geometry, taskbar layout and ordering, the spacing and the ready-made looks, Fit to Icons, the place of names on hover, telling bouncing Dock icons apart, auto-fit, apps per display, apps chosen per display, right-click menu placement and building, window locating, groups and topic sorting, shortcuts, sorting, settings storage, and that every SF Symbol name used exists. Things that need other apps or permissions are on the manual checklist in `docs/FEASIBILITY.md`.
+`CNERDMacUtilitiesTests` covers geometry, taskbar layout and ordering, the spacing and the ready-made looks, Fit to Icons, the place of names on hover, telling bouncing Dock icons apart, auto-fit, apps per display, apps chosen per display, right-click menu placement and building, window locating, groups and topic sorting, shortcuts, sorting, settings storage, the update rules, search ranking, path texts, finding Finder's Clear Menu command, and that every SF Symbol name used exists. Things that need other apps or permissions are on the manual checklist in `docs/FEASIBILITY.md`.

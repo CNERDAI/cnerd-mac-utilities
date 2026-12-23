@@ -32,6 +32,11 @@ final class AppEnvironment {
     let permissions: PermissionsService
     let loginItem: LoginItemService
     let transfer: SettingsTransferService
+    let updates: UpdateService
+    /// Copy Path in Finder's own right-click menu.
+    let finderMenu: FinderMenuService
+    /// Clears Finder's Recent Folders.
+    let recentFolders: RecentFoldersService
 
     let windowManager: WindowManagerController
     let finder: FinderController
@@ -69,9 +74,24 @@ final class AppEnvironment {
             folders: { finder.menuFolders },
             open: { finder.open($0) },
             add: { finder.addFoldersWithPanel() },
-            edit: { navigation.show(.finderEnhancements) }
+            edit: { navigation.show(.finderEnhancements) },
+            search: { finder.showSearch() },
+            canSearch: { settings.finderEnabled }
         )
+        self.updates = UpdateService(settings: settings)
+        self.finderMenu = FinderMenuService(settings: settings)
+        self.recentFolders = RecentFoldersService(settings: settings)
         Self.current = self
+        // After launch, never while SwiftUI builds the first screen: changing a setting in the
+        // middle of that stops the app (an AttributeGraph precondition failure, seen in 1.7.0 testing).
+        let updates = self.updates
+        let finderMenu = self.finderMenu
+        let recentFolders = self.recentFolders
+        FrontModal.afterThisTurn {
+            updates.start()
+            finderMenu.turnOnOnce()
+            recentFolders.start()
+        }
     }
 
     /// Dashboard status for a module, or nil if the item is not a module.

@@ -24,6 +24,11 @@ struct MenuBarContent: View {
         }
         .disabled(!environment.settings.finderEnabled)
 
+        Button("Search…") {
+            environment.finder.showSearch()
+        }
+        .disabled(!environment.settings.finderEnabled)
+
         // One switch between this app's taskbar and the Apple Dock. This is the way back to the
         // taskbar while the Apple Dock is in use.
         Button(environment.taskbar.barMode.switchTitle) {
@@ -36,6 +41,11 @@ struct MenuBarContent: View {
             openWindow(id: WindowID.main)
             NSApp.activate()
         }
+
+        Button("Check for Updates…") {
+            Task { await environment.updates.check(.menu) }
+        }
+        .disabled(environment.updates.isBusy)
 
         if !environment.settings.hasDonated {
             Menu("Donate") {

@@ -472,19 +472,18 @@ private struct TaskbarAppCell: View {
                 }))
             }
         }
-        if app.bundleURL != nil {
-            items.append(.button("Show in Finder") { controller.showInFinder(app) })
+        var search: (@MainActor () -> Void)?
+        if app.id == TaskbarController.finderAppID, let finder = controller.finderFolders, finder.canSearch(),
+           let show = finder.search {
+            search = { show() }
         }
         // On the taskbar, the way to its settings is always one right-click away, even on a
         // short bar without the Applications button.
-        if menuEdge != nil {
-            items.append(.divider)
-            items.append(.button("Taskbar & Dock Settings…") { controller.openSettings(.taskbar) })
-        }
-        if app.isRunning {
-            items.append(.divider)
-            items.append(.button("Quit") { controller.quit(app) })
-        }
+        var showInFinder, settings, quit: (@MainActor () -> Void)?
+        if app.bundleURL != nil { showInFinder = { controller.showInFinder(app) } }
+        if menuEdge != nil { settings = { controller.openSettings(.taskbar) } }
+        if app.isRunning { quit = { controller.quit(app) } }
+        items += TaskbarMenuBuilder.lastItems(showInFinder: showInFinder, search: search, settings: settings, quit: quit)
         return items
     }
 

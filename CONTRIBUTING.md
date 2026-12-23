@@ -9,8 +9,8 @@ Thanks for helping. A few rules keep the app small and trustworthy.
 3. **No dependencies.** Swift, SwiftUI, and AppKit cover everything so far.
 4. **Every module can be switched off,** and does nothing while off.
 5. **Ask for a permission only when a feature needs it,** and only after the person clicks something.
-6. **No network connections, no telemetry.**
-7. **No timers that poll.** React to notifications and events.
+6. **One network connection, no telemetry.** Check for Updates (`UpdateService`, `UpdateInstaller`) asks this project's GitHub releases for the newest version and downloads it after a yes. It sends nothing about the person or the Mac, and the daily check can be turned off. Nothing else may connect to anything.
+7. **No timers that poll.** React to notifications and events. The few exceptions are listed under "Behavior rules that apply everywhere" in `docs/FEASIBILITY.md`, each with its reason.
 
 ## Code style
 

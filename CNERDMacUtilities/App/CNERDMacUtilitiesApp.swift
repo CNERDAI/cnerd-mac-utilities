@@ -12,6 +12,14 @@ struct CNERDMacUtilitiesApp: App {
         }
         .defaultSize(width: 880, height: 640)
         .windowResizability(.contentMinSize)
+        .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") {
+                    Task { await environment.updates.check(.menu) }
+                }
+                .disabled(environment.updates.isBusy)
+            }
+        }
 
         MenuBarExtra(AppInfo.name, systemImage: AppSymbol.menuBar, isInserted: menuBarIconBinding) {
             MenuBarContent()

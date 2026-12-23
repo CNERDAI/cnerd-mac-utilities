@@ -24,6 +24,23 @@ enum TaskbarMenuItem {
 /// See docs/FEASIBILITY.md.
 @MainActor
 enum TaskbarMenuBuilder {
+    /// The end of an app's menu, the part nearest the pointer on a bottom taskbar. Search, which
+    /// only Finder's menu has, is right above the settings, so it is a short way to go.
+    /// A nil action leaves its line out.
+    static func lastItems(
+        showInFinder: (@MainActor () -> Void)?, search: (@MainActor () -> Void)?,
+        settings: (@MainActor () -> Void)?, quit: (@MainActor () -> Void)?
+    ) -> [TaskbarMenuItem] {
+        var items: [TaskbarMenuItem] = []
+        if let showInFinder { items.append(.button("Show in Finder", action: showInFinder)) }
+        items.append(.divider)
+        if let search { items.append(.item("Search…", symbol: "magnifyingglass", action: search)) }
+        if let settings { items.append(.button("Taskbar & Dock Settings…", action: settings)) }
+        items.append(.divider)
+        if let quit { items.append(.button("Quit", action: quit)) }
+        return items
+    }
+
     static func menu(_ items: [TaskbarMenuItem]) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false

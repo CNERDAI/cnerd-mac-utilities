@@ -11,11 +11,14 @@ import Foundation
 /// bringing the Dock back by hand, and notes that the Dock should go off again at the next launch.
 /// After a normal quit the Dock is already back, so the script does nothing.
 enum DockGuard {
-    /// The script. $1 is this app's process number, $2 its preferences domain.
+    /// The script. $1 is this app's process number, $2 its preferences domain, $3 its process name.
+    /// If the app is already running again, as after an update, the new copy has its own guard and
+    /// looks after the Dock itself, so this one leaves the Dock alone.
     /// The keys match `AppSettings.Key.dockAutoHideBeforeOff` and `.dockOffAgainAtLaunch`.
     private static let script = """
-    pid="$1"; domain="$2"
+    pid="$1"; domain="$2"; name="$3"
     while /bin/kill -0 "$pid" 2>/dev/null; do /bin/sleep 3; done
+    /usr/bin/pgrep -x -U "$(/usr/bin/id -u)" "$name" >/dev/null && exit 0
     delay=$(/usr/bin/defaults read com.apple.dock autohide-delay 2>/dev/null) || exit 0
     /usr/bin/awk -v d="$delay" 'BEGIN { exit !(d + 0 >= 100) }' || exit 0
     hide=false
@@ -29,7 +32,7 @@ enum DockGuard {
     /// Starts the guard once, as the app starts.
     static func start() {
         guard !AppInfo.isRunningTests, let domain = Bundle.main.bundleIdentifier else { return }
-        let args = ["/bin/sh", "-c", script, "cnerd-dock-guard", String(getpid()), domain]
+        let args = ["/bin/sh", "-c", script, "cnerd-dock-guard", String(getpid()), domain, ProcessInfo.processInfo.processName]
 
         var attributes: posix_spawnattr_t?
         posix_spawnattr_init(&attributes)

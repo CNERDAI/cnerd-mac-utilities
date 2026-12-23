@@ -15,6 +15,12 @@ final class AppSettings {
         case shortcuts = "windowManager.shortcuts"
         case finderEnabled = "finder.enabled"
         case finderQuickFolders = "finder.quickFolders"
+        /// True once the Copy Path items in Finder's right-click menu were turned on the first time.
+        case finderCopyPathMenuSetUp = "finder.copyPathMenuSetUp"
+        case finderClearsRecentFolders = "finder.clearsRecentFolders"
+        case finderRecentFoldersLastClear = "finder.recentFoldersLastClear"
+        case updatesCheckAutomatically = "updates.checkAutomatically"
+        case updatesLastCheck = "updates.lastCheck"
         case desktopEnabled = "desktop.enabled"
         case desktopSortOrder = "desktop.sortOrder"
         case showMenuBarIcon = "general.showMenuBarIcon"
@@ -76,6 +82,20 @@ final class AppSettings {
     /// Folders the person added to the quick folders, in order. Paths inside the home folder
     /// start with "~". See `QuickFolders`.
     var finderQuickFolders: [String] { didSet { store(finderQuickFolders, .finderQuickFolders) } }
+    /// Belongs to this Mac, so it is not part of a settings file.
+    var finderCopyPathMenuSetUp: Bool { didSet { store(finderCopyPathMenuSetUp, .finderCopyPathMenuSetUp) } }
+    /// Once a day, empty Finder's Recent Folders. Off unless the person turns it on.
+    var finderClearsRecentFolders: Bool { didSet { store(finderClearsRecentFolders, .finderClearsRecentFolders) } }
+    /// When the list was last cleared. Belongs to this Mac, so it is not part of a settings file.
+    var finderRecentFoldersLastClear: Date? {
+        didSet { defaults.set(finderRecentFoldersLastClear, forKey: Key.finderRecentFoldersLastClear.rawValue) }
+    }
+
+    // Updates
+    /// Once a day, ask GitHub whether a newer version is out.
+    var updatesCheckAutomatically: Bool { didSet { store(updatesCheckAutomatically, .updatesCheckAutomatically) } }
+    /// When GitHub was last asked. Belongs to this Mac, so it is not part of a settings file.
+    var updatesLastCheck: Date? { didSet { defaults.set(updatesLastCheck, forKey: Key.updatesLastCheck.rawValue) } }
 
     // Desktop Manager
     var desktopEnabled: Bool { didSet { store(desktopEnabled, .desktopEnabled) } }
@@ -173,6 +193,7 @@ final class AppSettings {
             Key.snappingEnabled.rawValue: true,
             Key.windowShortcutsEnabled.rawValue: true,
             Key.finderEnabled.rawValue: true,
+            Key.updatesCheckAutomatically.rawValue: true,
             Key.desktopEnabled.rawValue: true,
             Key.desktopSortOrder.rawValue: DesktopSortOrder.name.rawValue,
             Key.showMenuBarIcon.rawValue: true,
@@ -210,6 +231,11 @@ final class AppSettings {
         shortcuts = Self.loadShortcuts(from: defaults)
         finderEnabled = defaults.bool(forKey: Key.finderEnabled.rawValue)
         finderQuickFolders = defaults.stringArray(forKey: Key.finderQuickFolders.rawValue) ?? []
+        finderCopyPathMenuSetUp = defaults.bool(forKey: Key.finderCopyPathMenuSetUp.rawValue)
+        finderClearsRecentFolders = defaults.bool(forKey: Key.finderClearsRecentFolders.rawValue)
+        finderRecentFoldersLastClear = defaults.object(forKey: Key.finderRecentFoldersLastClear.rawValue) as? Date
+        updatesCheckAutomatically = defaults.bool(forKey: Key.updatesCheckAutomatically.rawValue)
+        updatesLastCheck = defaults.object(forKey: Key.updatesLastCheck.rawValue) as? Date
         desktopEnabled = defaults.bool(forKey: Key.desktopEnabled.rawValue)
         desktopSortOrder = DesktopSortOrder(rawValue: defaults.string(forKey: Key.desktopSortOrder.rawValue) ?? "") ?? .name
         taskbarEnabled = defaults.bool(forKey: Key.taskbarEnabled.rawValue)
@@ -458,7 +484,9 @@ final class AppSettings {
             taskbarHiddenIcon: taskbarHiddenIcon.rawValue,
             taskbarDisplayRules: taskbarDisplayRules,
             showMenuBarIcon: showMenuBarIcon,
-            hasDonated: hasDonated
+            hasDonated: hasDonated,
+            updatesCheckAutomatically: updatesCheckAutomatically,
+            finderClearsRecentFolders: finderClearsRecentFolders
         )
     }
 
@@ -530,6 +558,8 @@ final class AppSettings {
 
             if let value = snapshot.showMenuBarIcon { showMenuBarIcon = value }
             if let value = snapshot.hasDonated { hasDonated = value }
+            if let value = snapshot.updatesCheckAutomatically { updatesCheckAutomatically = value }
+            if let value = snapshot.finderClearsRecentFolders { finderClearsRecentFolders = value }
         }
     }
 

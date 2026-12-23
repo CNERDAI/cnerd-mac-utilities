@@ -67,6 +67,10 @@ struct SettingsSnapshot: Codable, Equatable, Sendable {
     // General
     var showMenuBarIcon: Bool?
     var hasDonated: Bool?
+    /// Added in version 1.7.0.
+    var updatesCheckAutomatically: Bool?
+    /// Added in version 1.7.0.
+    var finderClearsRecentFolders: Bool?
 
     /// Every app the settings name, each one once: kept, hidden, and chosen for a display.
     var namedApps: Set<String> {

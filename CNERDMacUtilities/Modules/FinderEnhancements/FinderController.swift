@@ -1,7 +1,7 @@
 import AppKit
 import Observation
 
-/// Module 002. Hidden files, path copying, and quick folder access.
+/// Module 002. Hidden files, path copying, quick folder access, and the search window.
 @MainActor
 @Observable
 final class FinderController: UtilityModule {
@@ -28,6 +28,9 @@ final class FinderController: UtilityModule {
     private(set) var isRestartingFinder = false
     private(set) var hiddenFilesMessage: String?
     private(set) var lastCopyResult: CopyResult?
+
+    /// The search window, opened from Finder's right-click menu on the taskbar.
+    let search = SearchController()
 
     private let settings: AppSettings
     private let permissions: PermissionsService
@@ -176,9 +179,13 @@ final class FinderController: UtilityModule {
 
     /// Opens the folder in Finder. Finder does the opening, so this app needs no permission
     /// for the folder, and never looks inside it.
+    ///
+    /// Finder is asked for a window showing the folder, and not to open the path. A path that
+    /// is an app, a script, or another file is never run that way: Finder only shows folders.
+    /// That matters because quick folders can come from a settings file someone else made.
     func open(_ folder: QuickFolder) {
         guard settings.finderEnabled else { return }
-        guard !NSWorkspace.shared.open(folder.url) else { return }
+        guard !Self.showFolderInFinder(folder.url) else { return }
         // Wait a turn, so a right-click menu on the taskbar has closed before the message shows.
         FrontModal.afterThisTurn {
             let alert = NSAlert()
@@ -186,6 +193,26 @@ final class FinderController: UtilityModule {
             alert.informativeText = "The folder may have been moved or deleted, or it is on a disk that is not connected.\n\n\(folder.url.path)"
             FrontModal.run(alert)
         }
+    }
+
+    /// Opens a Finder window on a folder. Returns false, and opens nothing, for anything that is
+    /// not a plain folder: a file, a script, an app, or another package. Only the item's own
+    /// details (folder or not) are read, never what is inside it.
+    static func showFolderInFinder(_ url: URL) -> Bool {
+        guard isPlainFolder(url) else { return false }
+        return NSWorkspace.shared.open(url.resolvingSymlinksInPath())
+    }
+
+    static func isPlainFolder(_ url: URL) -> Bool {
+        let resolved = url.resolvingSymlinksInPath()
+        guard let values = try? resolved.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey]) else { return false }
+        return values.isDirectory == true && values.isPackage != true
+    }
+
+    /// Opens the search window. Waits a turn, so the right-click menu has closed first.
+    func showSearch() {
+        guard settings.finderEnabled else { return }
+        FrontModal.afterThisTurn { [weak self] in self?.search.show() }
     }
 
     /// Asks which folders to add, then adds them to the end of the quick folders.
