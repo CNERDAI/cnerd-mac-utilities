@@ -9,7 +9,7 @@
 Free, open source utilities that make a Mac feel familiar to people who come from Windows.
 Native Swift, no dependencies, no account, no data collection. Developed by [CNERD AI](https://cnerd.ai).
 
-**[Download the newest version free from GitHub](https://github.com/CNERDAI/cnerd-mac-utilities/releases/latest)** or read more at [cnerd.ai/apps/mac-utilities](https://cnerd.ai/apps/mac-utilities).
+**[Download free at cnerd.ai/apps/mac-utilities](https://cnerd.ai/apps/mac-utilities)**
 
 If it saves you time, you can [support development with a donation](https://cnerd.ai/shop/?app=mac-utilities).
 
@@ -188,7 +188,7 @@ Limits and test notes for each feature are in [docs/FEASIBILITY.md](docs/FEASIBI
 
 ## Install
 
-**Download:** get the `.dmg` from the [newest GitHub release](https://github.com/CNERDAI/cnerd-mac-utilities/releases/latest). It is free, signed, and notarized by Apple. Open it and drag the app to Applications.
+**Download:** get it free at [cnerd.ai/apps/mac-utilities](https://cnerd.ai/apps/mac-utilities). It is signed and notarized by Apple. Open the `.dmg` and drag the app to Applications. The same `.dmg` is also attached to each [GitHub release](https://github.com/CNERDAI/cnerd-mac-utilities/releases/latest).
 
 **Build it yourself:**
 
