@@ -37,8 +37,30 @@ targets:
         LSApplicationCategoryType: public.app-category.utilities
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
         NSHumanReadableCopyright: "Copyright © 2026 CNERD AI. All rights reserved."
+        # Finder draws this app's icon in its sidebar on every disk the Finder extension names, and
+        # uses this symbol in its place when there is one. It is Finder's own picture for a disk.
+        CFBundleIcons:
+          CFBundlePrimaryIcon:
+            CFBundleSymbolName: externaldrive
         NSAppleEventsUsageDescription: "CNERD Mac Utilities asks Finder which files are selected so it can copy their paths, asks Finder to empty the Trash when you choose Empty Trash, asks Finder whether the Trash has anything in it so the taskbar can show it full or empty, and changes Dock settings through System Events when you use the Dock switches."
         NSDesktopFolderUsageDescription: "CNERD Mac Utilities lists the files on your Desktop in the Desktop Manager. It never moves, renames, or deletes them."
+        # Finder shows no Finder extension menus inside iCloud Drive, OneDrive, and other cloud
+        # folders. It does show services there. FinderServicesProvider answers these two.
+        NSServices:
+          - NSMenuItem:
+              default: Copy Path (Cloud)
+            NSMessage: copyPath
+            NSPortName: CNERD Mac Utilities
+            NSSendFileTypes: [public.item]
+            NSRequiredContext:
+              NSApplicationIdentifier: com.apple.finder
+          - NSMenuItem:
+              default: Copy Path with File Name (Cloud)
+            NSMessage: copyFullPath
+            NSPortName: CNERD Mac Utilities
+            NSSendFileTypes: [public.item]
+            NSRequiredContext:
+              NSApplicationIdentifier: com.apple.finder
     entitlements:
       path: Config/CNERDMacUtilities.entitlements
       properties:

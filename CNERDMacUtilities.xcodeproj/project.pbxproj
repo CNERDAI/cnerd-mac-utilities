@@ -34,6 +34,7 @@
 		3976A2F1BE5B5960E8A61DFA /* GreenButtonInterceptor.swift in Sources */ = {isa = PBXBuildFile; fileRef = D49FDCAFA29F4E78C7D5C98C /* GreenButtonInterceptor.swift */; };
 		3A1A95B76DBE80D5991BAA4A /* SettingsBackupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D8B28E72609F756DF35D557 /* SettingsBackupTests.swift */; };
 		3E1E654ED5AF31DBA1B5DDB3 /* Version170Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE85FF20719F7E1914084B8C /* Version170Tests.swift */; };
+		454A1E738793C5A26C75D906 /* FinderServicesProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 792BB7852778E2B774B41AEB /* FinderServicesProvider.swift */; };
 		4776927BB0173CBE27531BA8 /* TaskbarMenuRegionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C9C100A69F655F975304CC1 /* TaskbarMenuRegionTests.swift */; };
 		4A35D3042B96ACBCF8C746A1 /* UtilityModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0C84886A7A2EC8C6750E319 /* UtilityModule.swift */; };
 		4AAEDE151CAE9FC4376D1FFA /* SettingsComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7088B1211E9C397021F5C742 /* SettingsComponents.swift */; };
@@ -63,6 +64,7 @@
 		87003F15CF09F92F67035BC6 /* DockInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F4DB74DC933DD5B64CFD503 /* DockInfo.swift */; };
 		8CCA6742FE19D320F211EC7E /* UpdateService.swift in Sources */ = {isa = PBXBuildFile; fileRef = F08D3ECB8615EBA4D664EABA /* UpdateService.swift */; };
 		93540F543AF8B8478B13DBB0 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2433D41FF90154A38570EE5A /* AppDelegate.swift */; };
+		997DA38B85642F2A48A5F6E5 /* WatchedFolders.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDA8D972C502C0A23C39C63C /* WatchedFolders.swift */; };
 		99AAD7BF3D9307236889EBF2 /* TaskbarModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8472B806FB0065E22E413673 /* TaskbarModels.swift */; };
 		9BBFAED9C9872E3707BE59C2 /* FinderController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D67757BE38CA4493143DF34 /* FinderController.swift */; };
 		A4BE803F933508F6E6069808 /* SettingsTransferService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB828A9735AAEE564F8EE589 /* SettingsTransferService.swift */; };
@@ -79,10 +81,12 @@
 		B490496B94B92F5E94CF4C7F /* LoginItemService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE0A8A7DAFF29447F719137F /* LoginItemService.swift */; };
 		B8C57D91D86F4283AE804E5B /* SettingsBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = F81848821CC81ED868AC422B /* SettingsBackup.swift */; };
 		BB2F31B3002C62B204849F36 /* TaskbarFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8ACD33285A7EF4447D7D3A3A /* TaskbarFitTests.swift */; };
+		BF1C561DB5DBC1F3BDD587CF /* WatchedFolders.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDA8D972C502C0A23C39C63C /* WatchedFolders.swift */; };
 		C399D9EDF8F166C1F922DAEE /* WindowLocator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 256ED421F1C6E804D261C939 /* WindowLocator.swift */; };
 		C94F29F1BEE71B9E95FC8C84 /* BrandViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAD50A7C1AB0729E7E82B7EA /* BrandViews.swift */; };
 		CA671229DB5FDD24F52D6FB0 /* WindowPosition.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B4F4B9FB56D7BE0FCE4B927 /* WindowPosition.swift */; };
 		CC598ECF73A82B6F9546BB09 /* TaskbarBounce.swift in Sources */ = {isa = PBXBuildFile; fileRef = A188FFDE5CBAA1F87691494E /* TaskbarBounce.swift */; };
+		D38BFF093EC5A62791C65794 /* Version171Tests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 176D9BB577DAFB0591CD3EFD /* Version171Tests.swift */; };
 		D6A183097BAEEB4F0AE9C557 /* TaskbarSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4A88CB9EBDF545CDE1D34AC /* TaskbarSettingsView.swift */; };
 		D74DAECC9DB23EF7A76E2499 /* DockGuard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67741B2CB9CC4327A5932D35 /* DockGuard.swift */; };
 		D8ECCDBABA34A704FBFCE755 /* TrashMonitorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1649DBF68F0694EB6144A2B /* TrashMonitorTests.swift */; };
@@ -128,6 +132,7 @@
 		02B1996CD37D5C2D8FFFD960 /* UpdateRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateRules.swift; sourceTree = "<group>"; };
 		0B4F4B9FB56D7BE0FCE4B927 /* WindowPosition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowPosition.swift; sourceTree = "<group>"; };
 		0C2693ECE49BF17E3A647391 /* RecentFoldersRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentFoldersRules.swift; sourceTree = "<group>"; };
+		176D9BB577DAFB0591CD3EFD /* Version171Tests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Version171Tests.swift; sourceTree = "<group>"; };
 		1CF2259C90F4DC903D8B991F /* App.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = App.xcconfig; sourceTree = "<group>"; };
 		2433D41FF90154A38570EE5A /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		253D2DDD1EB783E35D4C74B9 /* AppSymbol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSymbol.swift; sourceTree = "<group>"; };
@@ -159,6 +164,7 @@
 		73819762EF7DEADC3A0DDC1F /* TaskbarMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskbarMenu.swift; sourceTree = "<group>"; };
 		73B33A8C89735C17720EB0FF /* BrandTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrandTests.swift; sourceTree = "<group>"; };
 		760954F91F7FB565E74FB55D /* QuickFolderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickFolderTests.swift; sourceTree = "<group>"; };
+		792BB7852778E2B774B41AEB /* FinderServicesProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinderServicesProvider.swift; sourceTree = "<group>"; };
 		7A9A8AF5D467BF2C206E077B /* WindowFrameStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowFrameStore.swift; sourceTree = "<group>"; };
 		7CC8C9F6F9568E3E952EC99C /* SupportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupportTests.swift; sourceTree = "<group>"; };
 		7D67757BE38CA4493143DF34 /* FinderController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinderController.swift; sourceTree = "<group>"; };
@@ -185,6 +191,7 @@
 		BEE416BA10683A9E857DCD9E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		C36EBD16C910FA95342FBB54 /* AppIconTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconTests.swift; sourceTree = "<group>"; };
 		CBFAC1C77813DA9C19B6402D /* DesktopController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesktopController.swift; sourceTree = "<group>"; };
+		CDA8D972C502C0A23C39C63C /* WatchedFolders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchedFolders.swift; sourceTree = "<group>"; };
 		CEDFAA15452158B6A251AD99 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		D08C0EB11881A6E4A9DE2314 /* TaskbarBounceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskbarBounceTests.swift; sourceTree = "<group>"; };
 		D0B41565F4A745F496D73680 /* AppIconsSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconsSettingsView.swift; sourceTree = "<group>"; };
@@ -245,6 +252,7 @@
 				679F5E9D16B33D175BA9D451 /* TaskbarMenuTests.swift */,
 				A1649DBF68F0694EB6144A2B /* TrashMonitorTests.swift */,
 				BE85FF20719F7E1914084B8C /* Version170Tests.swift */,
+				176D9BB577DAFB0591CD3EFD /* Version171Tests.swift */,
 			);
 			path = CNERDMacUtilitiesTests;
 			sourceTree = "<group>";
@@ -387,6 +395,7 @@
 			isa = PBXGroup;
 			children = (
 				8012CD64A32ADE3539BBD42F /* PathText.swift */,
+				CDA8D972C502C0A23C39C63C /* WatchedFolders.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -407,6 +416,7 @@
 				67741B2CB9CC4327A5932D35 /* DockGuard.swift */,
 				9F4DB74DC933DD5B64CFD503 /* DockInfo.swift */,
 				8B5925EE13B530F58D003946 /* FinderMenuService.swift */,
+				792BB7852778E2B774B41AEB /* FinderServicesProvider.swift */,
 				F2C0708A388F009C7271553A /* FrontModal.swift */,
 				669E4FCBE4903807A3951F22 /* HotKeyService.swift */,
 				FE0A8A7DAFF29447F719137F /* LoginItemService.swift */,
@@ -617,6 +627,7 @@
 				B3E4BD06A941FD0CA42A31AF /* TaskbarMenuTests.swift in Sources */,
 				D8ECCDBABA34A704FBFCE755 /* TrashMonitorTests.swift in Sources */,
 				3E1E654ED5AF31DBA1B5DDB3 /* Version170Tests.swift in Sources */,
+				D38BFF093EC5A62791C65794 /* Version171Tests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -626,6 +637,7 @@
 			files = (
 				5212F92A523FA0743DB1F8C7 /* FinderSyncExtension.swift in Sources */,
 				7D173B9221816972B30BAA3B /* PathText.swift in Sources */,
+				997DA38B85642F2A48A5F6E5 /* WatchedFolders.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -652,6 +664,7 @@
 				87003F15CF09F92F67035BC6 /* DockInfo.swift in Sources */,
 				9BBFAED9C9872E3707BE59C2 /* FinderController.swift in Sources */,
 				61BC3D349857F0A45BD654CF /* FinderMenuService.swift in Sources */,
+				454A1E738793C5A26C75D906 /* FinderServicesProvider.swift in Sources */,
 				B1E1089D0CF1534AFF292DD4 /* FinderSettingsView.swift in Sources */,
 				A6DC40B5922845620D74F225 /* FrontModal.swift in Sources */,
 				127F1762F73B0D74D92B0FCA /* GeneralSettingsView.swift in Sources */,
@@ -691,6 +704,7 @@
 				0C0CD899FCCB66A0C2A0F4E3 /* UpdateRules.swift in Sources */,
 				8CCA6742FE19D320F211EC7E /* UpdateService.swift in Sources */,
 				4A35D3042B96ACBCF8C746A1 /* UtilityModule.swift in Sources */,
+				BF1C561DB5DBC1F3BDD587CF /* WatchedFolders.swift in Sources */,
 				579C239874669C2439D3FAC7 /* WindowFrameStore.swift in Sources */,
 				C399D9EDF8F166C1F922DAEE /* WindowLocator.swift in Sources */,
 				FBAEEA8B4D191024A67F0820 /* WindowManagerController.swift in Sources */,

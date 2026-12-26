@@ -1,6 +1,14 @@
 import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    @MainActor private let finderServices = FinderServicesProvider()
+
+    /// Answers the Copy Path (Cloud) lines in Finder's menu. macOS starts the app for them if needed.
+    @MainActor
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.servicesProvider = finderServices
+    }
+
     /// The utilities keep working after the settings window is closed.
     /// Quit from the menu bar icon, the Dock, or with Command-Q.
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

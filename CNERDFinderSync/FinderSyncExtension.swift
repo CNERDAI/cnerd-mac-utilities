@@ -6,12 +6,27 @@ import FinderSync
 /// A Finder Sync extension is the only public way to add items to Finder's own right-click menu.
 /// Finder decides where in the menu they go. This extension runs inside Apple's sandbox. It reads
 /// nothing on disk and sends nothing anywhere: Finder hands it the items that were right-clicked,
-/// and it puts their paths on the clipboard.
+/// and it puts their paths on the clipboard. Finder does not show this menu inside iCloud Drive and
+/// other cloud folders. `FinderServicesProvider` in the app covers those.
 final class FinderSyncExtension: FIFinderSync {
     override init() {
         super.init()
-        // The whole Mac, so the items show in every folder, on every disk.
-        FIFinderSyncController.default().directoryURLs = [URL(fileURLWithPath: "/", isDirectory: true)]
+        watchEverything()
+        // Disks and network shares come and go while Finder runs.
+        let center = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification, NSWorkspace.didRenameVolumeNotification] {
+            center.addObserver(self, selector: #selector(volumesChanged(_:)), name: name, object: nil)
+        }
+    }
+
+    @objc private func volumesChanged(_ note: Notification) {
+        watchEverything()
+    }
+
+    /// The startup disk and every disk, disk image, and network share that is connected now.
+    private func watchEverything() {
+        let volumes = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil, options: .skipHiddenVolumes) ?? []
+        FIFinderSyncController.default().directoryURLs = WatchedFolders.all(volumes: volumes)
     }
 
     override func menu(for menuKind: FIMenuKind) -> NSMenu? {

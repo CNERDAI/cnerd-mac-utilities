@@ -3,6 +3,23 @@
 Every release is listed here, newest first. The version comes from `Config/Version.xcconfig`
 and is changed with `./version.sh`. See "Versions and releases" in the README.
 
+## 1.7.1 (2026-12-25)
+
+### Fixed
+
+- **Copy Path and Copy Path with File Name now show on external drives, disk images, and network shares.** In 1.7.0 they showed only on the Mac's own disk. A disk or share connected later is picked up by itself.
+
+### New
+
+- **Copy Path in cloud folders.** Finder hides the right-click lines of other apps inside iCloud Drive, OneDrive, and similar folders. For those there are two more lines, Copy Path (Cloud) and Copy Path with File Name (Cloud). Finder lists them with its services: at the bottom of the right-click menu, or in its Services submenu when there are many. Files that are only in the cloud are not downloaded.
+
+### Notes
+
+- The two cloud lines show for every file and folder, not only in cloud folders, because macOS cannot limit a service to some folders. Turn them off in System Settings > Keyboard > Keyboard Shortcuts > Services > Files and Folders.
+- The cloud lines need this app. macOS opens it if it is not running.
+- Finder draws one plain drive picture in its sidebar for every disk these lines work on, so a Time Machine disk shows that picture and not its clock. If a disk shows the app's icon after updating from a test version, restart Finder.
+- In a cloud folder, a right-click on the empty part of the window has no Copy Path line.
+
 ## 1.7.0 (2026-12-23)
 
 ### New

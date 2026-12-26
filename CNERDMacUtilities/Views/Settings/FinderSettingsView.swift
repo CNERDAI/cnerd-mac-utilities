@@ -52,7 +52,7 @@ struct FinderSettingsView: View {
             } header: {
                 Text("Finder Right-Click Menu")
             } footer: {
-                Text("macOS decides where in the menu the two items show. The menu works even while this app is not running. Hold Option in Finder's own menu for Apple's Copy as Pathname.")
+                Text("macOS decides where in the menu the two items show. The menu works even while this app is not running. Finder hides it in iCloud Drive, OneDrive, and other cloud folders. There, use Copy Path (Cloud) and Copy Path with File Name (Cloud), at the bottom of the menu or under Services. Hold Option in Finder's own menu for Apple's Copy as Pathname.")
             }
 
             Section {

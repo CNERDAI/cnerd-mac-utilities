@@ -19,7 +19,7 @@ The newest and strongest things the app does, from versions 1.6 and 1.7.
 
 **Finder**
 
-- **Copy Path and Copy Path with File Name.** Right-click a file or folder in Finder. Copy Path copies the folder it is in. Copy Path with File Name copies the whole path, ready to paste. macOS decides where the two lines sit in the menu.
+- **Copy Path and Copy Path with File Name.** Right-click a file or folder in Finder. Copy Path copies the folder it is in. Copy Path with File Name copies the whole path, ready to paste. Works on the Mac, external drives, and network shares. In iCloud Drive, OneDrive, and other cloud folders, use the two lines marked (Cloud), at the bottom of the menu or under Services. macOS decides where the lines sit in the menu.
 - **Search from the taskbar.** Right-click Finder on the taskbar, choose Search, and type a few letters of an app, a file, or a folder. Return opens it, and Command-Return shows it in Finder.
 - **Clear Finder's Recent Folders.** Finder keeps a growing list of folders in the menu of its Dock icon. Empty it with one click, or have the app do it once a day while it runs. The daily clearing is off until you turn it on. It is the same list as Go > Recent Folders in Finder, so that is emptied too, and it can't be undone.
 
@@ -33,6 +33,11 @@ The newest and strongest things the app does, from versions 1.6 and 1.7.
 **Updates**
 
 - **Check for Updates.** The app finds a new version on GitHub and installs it after you say yes. It checks that the download is genuine first.
+
+## What's new in 1.7.1
+
+- Copy Path and Copy Path with File Name now show on external drives, disk images, and network shares
+- Copy Path (Cloud) and Copy Path with File Name (Cloud) for iCloud Drive, OneDrive, and other cloud folders
 
 ## What's new in 1.7.0
 

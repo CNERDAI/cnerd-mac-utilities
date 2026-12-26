@@ -72,7 +72,8 @@ CNERDMacUtilitiesApp (SwiftUI App)
 ## Finder Enhancements and Desktop Manager
 
 - **`FinderController`** reads and writes Finder's hidden files preference, asks Finder for its selection through Apple Events, and opens folders with `NSWorkspace`.
-- **`CNERDFinderSync`** is a Finder Sync extension inside the app. It adds the Copy Path lines to Finder's right-click menu and runs without the app. `FinderMenuService` is the app's side of it. Both use the path rules in `Shared/PathText.swift`.
+- **`CNERDFinderSync`** is a Finder Sync extension inside the app. It adds the Copy Path lines to Finder's right-click menu and runs without the app. `FinderMenuService` is the app's side of it. Both use the path rules in `Shared/PathText.swift`. `Shared/WatchedFolders.swift` names every mounted disk and share, because "/" covers only the startup disk. Finder draws this app's icon in its sidebar on each disk named that way, so `CFBundleIcons` in the app's Info.plist gives it the `externaldrive` symbol to draw.
+- **`FinderServicesProvider`** answers the two (Cloud) lines, which are services (`NSServices` in `project.yml`). Finder shows no Finder extension menus in File Provider folders such as iCloud Drive and OneDrive.
 - **Search.** `SearchController` owns the window and the Spotlight query. `SearchRanking` holds the pure rules for what fits and in which order.
 - **`RecentFoldersService`** presses Finder's Clear Menu command for Recent Folders through the Accessibility API, off the main thread, then looks again to be sure the list is empty. `RecentFoldersRules` decides which menu line that is, by Finder's command names and never by title, and when the daily clearing is due.
 - **`DesktopController`** lists the Desktop folder off the main thread and reads display facts from `NSScreen`. It never changes a file.
