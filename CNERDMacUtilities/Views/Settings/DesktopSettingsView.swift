@@ -89,7 +89,7 @@ struct DesktopSettingsView: View {
             }
         case .failed(let message):
             NoticeRow(text: message, kind: .warning)
-            Button("Open Privacy Settings") { SystemSettingsPane.filesAndFolders.open() }
+            PermissionRow(.desktopFolder)
         case .loaded:
             let items = desktop.sortedItems
             if items.isEmpty {

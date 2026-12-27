@@ -177,7 +177,7 @@ Every module has its own on and off switch. When a module is off it does nothing
 - **Check for Updates.** Asks GitHub for the newest release and installs it after you say yes. It checks the download's checksum, its signature, and Apple's notarization first. The app also looks by itself at most once a day, and a switch in General Settings turns that off.
 - **Launch at Login.**
 - **Light and dark.** Follows your macOS setting.
-- **Permissions in one place.** General Settings shows each permission, whether it is granted, and a button to grant it. The app asks only when a feature needs it.
+- **Permissions in one place.** The Permissions page shows each permission, whether it is allowed, a button that opens the right list in System Settings with the steps, and the switches of the features that use it. The app asks only when a feature needs it.
 - **Stays out of the way.** Closing the window does not quit the app.
 - **Version and build number** in the sidebar, the Dashboard, and General Settings.
 - **Private.** No account and no data collection. The only network connection is the update check, which asks GitHub for the newest version.
@@ -240,7 +240,7 @@ The app asks for a permission only when a feature needs it.
 
 | Permission | Used for | When macOS asks |
 | --- | --- | --- |
-| Accessibility | Moving and resizing other apps' windows, the green button option. Reading the badges the Dock shows, for the taskbar's badges and bouncing icons. Pressing Finder's own Clear Menu command, to clear Recent Folders. | When you click Request Access |
+| Accessibility | Moving and resizing other apps' windows, the green button option. Reading the badges the Dock shows, for the taskbar's badges and bouncing icons. Pressing Finder's own Clear Menu command, to clear Recent Folders. | When you click Allow |
 | Automation: Finder | Reading which files are selected, to copy their paths. Emptying the Trash from the taskbar. Once allowed, also counting the items in the Trash, so the taskbar shows it full or empty. | First use of Copy Path or Empty Trash |
 | Automation: System Events | Changing Dock auto-hide, position, and size | First use of a Dock switch |
 | Desktop folder | Listing the files on your Desktop | First time you open Desktop Manager |

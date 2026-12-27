@@ -17,18 +17,10 @@ struct WindowManagerSettingsView: View {
                 )
             }
 
-            if settings.windowManagerEnabled, !isTrusted {
-                Section("Permission Needed") {
-                    NoticeRow(
-                        text: "macOS requires the Accessibility permission before any app can move or resize windows of other apps. Nothing below works until it is granted.",
-                        kind: .warning
-                    )
-                    SettingRow("Accessibility", description: "Add CNERD Mac Utilities in Privacy & Security, Accessibility.") {
-                        HStack {
-                            Button("Request Access…") { environment.permissions.requestAccessibility() }
-                            Button("Open Settings") { environment.permissions.openAccessibilitySettings() }
-                        }
-                    }
+            if settings.windowManagerEnabled {
+                Section("Permission") {
+                    PermissionRow(.accessibility)
+                    PermissionNotice(.accessibility)
                 }
             }
 

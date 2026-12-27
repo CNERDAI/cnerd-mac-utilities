@@ -10,7 +10,7 @@ CNERDMacUtilitiesApp (SwiftUI App)
  ├─ MenuBarExtra         quick actions, works while the main window is closed
  └─ AppEnvironment       creates and owns everything below
      ├─ AppSettings          all preferences, stored in UserDefaults
-     ├─ PermissionsService   Accessibility and Automation status
+     ├─ PermissionsService   status, requests, and the instructions window for every macOS permission
      ├─ LoginItemService     launch at login (SMAppService)
      ├─ SettingsTransferService   export, import, and undo of the whole setup
      ├─ UpdateService        Check for Updates, the only network connection

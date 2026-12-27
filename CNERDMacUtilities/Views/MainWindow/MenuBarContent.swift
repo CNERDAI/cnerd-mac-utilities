@@ -17,6 +17,11 @@ struct MenuBarContent: View {
             .disabled(!windowManager.canPerform(position))
         }
 
+        // Without the permission the commands above are gray, so this says why and fixes it.
+        if settings.windowManagerEnabled, !environment.permissions.isAccessibilityTrusted {
+            Button("Allow Window Control…") { environment.permissions.request(.accessibility) }
+        }
+
         Divider()
 
         Button("Copy Finder Selection Path") {

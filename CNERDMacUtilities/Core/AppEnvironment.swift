@@ -57,7 +57,9 @@ final class AppEnvironment {
         self.windowManager = WindowManagerController(settings: settings, permissions: permissions)
         let finder = FinderController(settings: settings, permissions: permissions)
         self.finder = finder
-        self.desktop = DesktopController(settings: settings)
+        let desktop = DesktopController(settings: settings, permissions: permissions)
+        self.desktop = desktop
+        permissions.readDesktopFolder = { desktop.loadDesktopContents() }
         let taskbar = TaskbarController(settings: settings)
         self.taskbar = taskbar
         // Export and import: one file with every setting.

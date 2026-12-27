@@ -8,7 +8,6 @@ struct GeneralSettingsView: View {
     var body: some View {
         @Bindable var settings = environment.settings
         let loginItem = environment.loginItem
-        let permissions = environment.permissions
         let transfer = environment.transfer
 
         SettingsPage(.generalSettings) {
@@ -46,43 +45,11 @@ struct GeneralSettingsView: View {
             }
 
             Section {
-                SettingRow(
-                    "Accessibility",
-                    description: "Needed by Window Manager to move and resize windows of other apps."
-                ) {
-                    if permissions.isAccessibilityTrusted {
-                        StatusBadge("Granted", level: .good)
-                    } else {
-                        HStack {
-                            StatusBadge("Not granted", level: .attention)
-                            Button("Request Access…") { permissions.requestAccessibility() }
-                        }
-                    }
+                SettingRow("Permissions", description: "What macOS lets this app do, with a switch for each feature that uses it.") {
+                    Button("Open Permissions") { environment.navigation.selection = .permissions }
                 }
-                if !permissions.isAccessibilityTrusted {
-                    Button("Open Accessibility Settings") { permissions.openAccessibilitySettings() }
-                }
-
-                SettingRow(
-                    "Automation: Finder",
-                    description: "Needed by Copy Selected File Path to ask Finder what is selected. macOS asks the first time you use it."
-                ) {
-                    HStack {
-                        StatusBadge(permissions.finderAutomation.title, level: automationLevel)
-                        Button("Open Settings") { SystemSettingsPane.automation.open() }
-                    }
-                }
-
-                SettingRow(
-                    "Desktop Folder",
-                    description: "Needed by Desktop Manager to list the files on your Desktop. macOS asks the first time you open Desktop Manager."
-                ) {
-                    Button("Open Settings") { SystemSettingsPane.filesAndFolders.open() }
-                }
-            } header: {
-                Text("Permissions")
             } footer: {
-                Text("CNERD Mac Utilities only asks for a permission when a feature needs it. It collects no data. Its only network connection is the update check below, which asks GitHub for the newest version.")
+                Text("CNERD Mac Utilities collects no data. Its only network connection is the update check below, which asks GitHub for the newest version.")
             }
 
             Section {
@@ -149,16 +116,6 @@ struct GeneralSettingsView: View {
         }
         .onAppear {
             loginItem.refresh()
-            permissions.refreshAccessibility()
-            permissions.refreshFinderAutomation()
-        }
-    }
-
-    private var automationLevel: StatusBadge.Level {
-        switch environment.permissions.finderAutomation {
-        case .granted: .good
-        case .denied: .attention
-        case .notDetermined, .unavailable: .off
         }
     }
 }

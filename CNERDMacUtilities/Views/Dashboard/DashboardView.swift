@@ -19,10 +19,10 @@ struct DashboardView: View {
 
             Section("Status") {
                 LabeledContent("Accessibility Permission") {
-                    if environment.permissions.isAccessibilityTrusted {
-                        StatusBadge("Granted", level: .good)
-                    } else {
-                        StatusBadge("Not granted", level: .attention)
+                    HStack {
+                        let status = environment.permissions.status(of: .accessibility)
+                        StatusBadge(status.title, level: StatusBadge.level(for: status))
+                        Button("Permissions") { environment.navigation.selection = .permissions }
                     }
                 }
 

@@ -20,9 +20,11 @@ final class DesktopController: UtilityModule {
     private(set) var contentsState: ContentsState = .notLoaded
 
     private let settings: AppSettings
+    private let permissions: PermissionsService
 
-    init(settings: AppSettings) {
+    init(settings: AppSettings, permissions: PermissionsService) {
         self.settings = settings
+        self.permissions = permissions
         refreshDisplays()
         // Event driven: macOS posts this when displays are connected, removed, or rearranged.
         NotificationCenter.default.observeOnMain(NSApplication.didChangeScreenParametersNotification) { [weak self] in
@@ -75,9 +77,11 @@ final class DesktopController: UtilityModule {
             case .success(let loaded):
                 items = loaded
                 contentsState = .loaded
+                permissions.note(.granted, for: .desktopFolder)
             case .failure(.noPermission):
                 items = []
-                contentsState = .failed("macOS is blocking access to the Desktop folder. Allow it in System Settings, Privacy & Security, Files and Folders.")
+                contentsState = .failed("macOS is blocking access to the Desktop folder.")
+                permissions.note(.denied, for: .desktopFolder)
             case .failure(.other(let detail)):
                 items = []
                 contentsState = .failed("The Desktop folder could not be read: \(detail)")

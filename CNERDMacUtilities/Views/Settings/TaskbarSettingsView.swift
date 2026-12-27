@@ -270,9 +270,10 @@ struct TaskbarSettingsView: View {
 
             if settings.taskbarBounceIcons || settings.taskbarShowBadges, !environment.permissions.isAccessibilityTrusted {
                 NoticeRow(
-                    text: "Badges and bouncing are read from the Dock, and macOS requires the Accessibility permission for that. Allow it in General Settings. Until then no badges show, and icons only bounce while an app opens.",
+                    text: "Badges and bouncing are read from the Dock, and macOS requires the Accessibility permission for that. Until then no badges show, and icons only bounce while an app opens.",
                     kind: .warning
                 )
+                PermissionRow(.accessibility)
             }
         } header: {
             Text("Apps on the Taskbar")
@@ -337,6 +338,7 @@ struct TaskbarSettingsView: View {
             if let message = taskbar.dockMessage {
                 NoticeRow(text: message, kind: .warning)
             }
+            PermissionRow(.systemEvents)
         } header: {
             Text("macOS Dock")
         } footer: {

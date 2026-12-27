@@ -82,7 +82,13 @@ final class GreenButtonInterceptor {
         switch type {
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             // macOS switches a tap off if it is ever slow. Turn it back on.
+            // It also does so when the Accessibility permission is taken away. Then the tap has to go,
+            // because a tap without the permission can hold up every click on the Mac.
             pendingClick = nil
+            guard AXIsProcessTrusted() else {
+                stop()
+                return false
+            }
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return false
 

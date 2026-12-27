@@ -87,6 +87,7 @@ struct FinderSettingsView: View {
                 case nil:
                     EmptyView()
                 }
+                PermissionRow(.finderAutomation)
             } header: {
                 Text("Copy File Path")
             } footer: {
@@ -187,7 +188,7 @@ private struct RecentFoldersSection: View {
             if let outcome = recent.lastOutcome {
                 NoticeRow(text: Self.text(for: outcome), kind: outcome.isDone ? .success : .warning)
                 if outcome == .needsPermission {
-                    Button("Request Access") { environment.permissions.requestAccessibility() }
+                    PermissionRow(.accessibility)
                 }
             }
         } header: {

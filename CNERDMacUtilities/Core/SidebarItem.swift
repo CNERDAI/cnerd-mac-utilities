@@ -9,6 +9,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Sendable {
     case desktopManager
     case taskbar
     case appIcons
+    case permissions
     case generalSettings
 
     var id: String { rawValue }
@@ -21,6 +22,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Sendable {
         case .desktopManager: "Desktop Manager"
         case .taskbar: "Taskbar & Dock"
         case .appIcons: "App Icon Controls"
+        case .permissions: "Permissions"
         case .generalSettings: "General Settings"
         }
     }
@@ -33,6 +35,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Sendable {
         case .desktopManager: "desktopcomputer"
         case .taskbar: "dock.rectangle"
         case .appIcons: "rectangle.3.group.fill"
+        case .permissions: "hand.raised.fill"
         case .generalSettings: "gearshape.fill"
         }
     }
@@ -45,6 +48,7 @@ enum SidebarItem: String, CaseIterable, Identifiable, Sendable {
         case .desktopManager: .orange
         case .taskbar: .purple
         case .appIcons: .pink
+        case .permissions: .green
         case .generalSettings: .gray
         }
     }
@@ -57,7 +61,8 @@ enum SidebarItem: String, CaseIterable, Identifiable, Sendable {
         case .desktopManager: "Desktop files and display information."
         case .taskbar: "A Windows-style taskbar on the displays you choose, plus switches for the macOS Dock."
         case .appIcons: "The size, groups, and order of the apps on the taskbar."
-        case .generalSettings: "Startup, permissions, and application information."
+        case .permissions: "What macOS lets this app do, and the features that use it."
+        case .generalSettings: "Startup, updates, and application information."
         }
     }
 

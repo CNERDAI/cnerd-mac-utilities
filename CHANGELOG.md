@@ -3,6 +3,24 @@
 Every release is listed here, newest first. The version comes from `Config/Version.xcconfig`
 and is changed with `./version.sh`. See "Versions and releases" in the README.
 
+## 1.8.0 (not released yet)
+
+### New
+
+- **Permissions page.** Every macOS permission the app uses is on one page, with its state, an Allow or Manage button, and the switches of the features that use it. The same permission row shows on the pages of those features.
+- **Allow Window Control in the menu bar icon.** Shows while Window Manager is on and macOS does not allow it yet.
+
+### Fixed
+
+- **Request Access did nothing you could see.** macOS stays silent when it holds an earlier refusal, and does not tell the app. The button is now called Allow. It always opens the right list in System Settings, and this app shows its own small window with the steps, which changes to Done once access is on.
+- On macOS 27.3 and later, access to only some apps is shown as "Some apps only" and no longer as allowed.
+- The green button option stops watching clicks if the Accessibility permission is taken away while the app runs.
+
+### Notes
+
+- Only you can turn a permission on or off, in System Settings. macOS lets no app do that for itself.
+- If the Accessibility switch already looks on and windows still do not move, turn it off and on again. The approval can belong to an older copy of the app.
+
 ## 1.7.1 (2026-12-25)
 
 ### Fixed

@@ -32,6 +32,7 @@ struct MainWindowView: View {
         case .desktopManager: DesktopSettingsView()
         case .taskbar: TaskbarSettingsView()
         case .appIcons: AppIconsSettingsView()
+        case .permissions: PermissionsSettingsView()
         case .generalSettings: GeneralSettingsView()
         }
     }
@@ -52,6 +53,7 @@ struct SidebarView: View {
             }
 
             Section {
+                row(.permissions)
                 row(.generalSettings)
             }
         }

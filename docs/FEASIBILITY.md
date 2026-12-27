@@ -160,8 +160,9 @@ Background: macOS shows one Dock, on one display at a time. There is no public A
 ## Behavior rules that apply everywhere
 
 - The app never asks for a permission on its own. A request only happens when the user clicks a button or first uses the feature that needs it.
+- macOS can hold back its Accessibility prompt without telling the app. Seen on 27.3: the request is accepted, then dropped as "recentlyDenied". So Allow always opens System Settings and `PermissionGuide`, and never relies on the prompt.
 - When a module is off, it does nothing: no hot keys, no click watching, no taskbar windows. It only keeps lightweight listeners for app and display changes.
-- No polling, with three exceptions. After the user clicks a button to grant Accessibility, the app checks every two seconds for up to five minutes, then stops. While a taskbar shows with badges or bouncing on, the Dock is asked for its badges every two seconds, and with bouncing on, where its running apps' icons are about twice a second. macOS offers no way to be told about either. Besides these, two timers look once an hour at a stored date, for the daily update check and the daily clearing of Recent Folders, and do nothing until a day has passed.
+- No polling, with three exceptions. After the user clicks Allow or Manage for a permission, the app checks it every two seconds for up to five minutes, then stops. While a taskbar shows with badges or bouncing on, the Dock is asked for its badges every two seconds, and with bouncing on, where its running apps' icons are about twice a second. macOS offers no way to be told about either. Besides these, two timers look once an hour at a stored date, for the daily update check and the daily clearing of Recent Folders, and do nothing until a day has passed.
 - No telemetry, no account. The only network use is Check for Updates, which asks GitHub for the newest release and downloads it after a yes. The daily check can be turned off.
 - No file on the Desktop is ever moved, renamed, or deleted.
 
