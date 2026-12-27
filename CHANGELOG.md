@@ -3,7 +3,7 @@
 Every release is listed here, newest first. The version comes from `Config/Version.xcconfig`
 and is changed with `./version.sh`. See "Versions and releases" in the README.
 
-## 1.8.0 (not released yet)
+## 1.8.0 (2026-12-27)
 
 ### New
 

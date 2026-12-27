@@ -15,7 +15,7 @@ If it saves you time, you can [support development with a donation](https://cner
 
 ## Power features
 
-The newest and strongest things the app does, from versions 1.6 and 1.7.
+The newest and strongest things the app does, from versions 1.6 to 1.8.
 
 **Finder**
 
@@ -33,6 +33,11 @@ The newest and strongest things the app does, from versions 1.6 and 1.7.
 **Updates**
 
 - **Check for Updates.** The app finds a new version on GitHub and installs it after you say yes. It checks that the download is genuine first.
+
+## What's new in 1.8.0
+
+- A Permissions page: every macOS permission the app uses, with Allow or Manage, and the switches of the features that use it
+- Allow opens the right list in System Settings and shows the steps, also when macOS shows no prompt of its own
 
 ## What's new in 1.7.1
 
